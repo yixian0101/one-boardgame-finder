@@ -188,7 +188,6 @@ def search(form):
              f'再回來點直接訂購。</p>' if any(states) else "")
             + f'<p><a href="{nav}" target="_blank" rel="noopener">導航</a>　'
             f'<a href="{core.DETAIL.format(id=s["id"])}" target="_blank" rel="noopener">預約頁</a>　'
-            f'<a href="{core.LOGIN}" target="_blank" rel="noopener">會員登入</a>　'
             f'<a class="btn" href="{recruit_link}">在此店招募</a></p></div>')
     return "".join(cards)
 
@@ -381,6 +380,8 @@ def recruit_section(message="", prefill=None, user=None):
     items.sort(key=lambda r: (r["date"], r["start"]))
     cards = []
     for r in items:
+        if len(r["joined"]) >= r["need"]:
+            continue  # 已滿團成立，從招募列表消失（參加者仍可在「我的團」看到）
         joined, need = r["joined"], r["need"]
         full = len(joined) >= need
         status = ('<span class="ok">已滿團</span>' if full
@@ -415,11 +416,7 @@ def recruit_section(message="", prefill=None, user=None):
 主揪：{html.escape(r['host'])}　{status}（{len(joined)}/{need}）<br>
 已加入：{members}</p>
 <p>{html.escape(r['note'])}</p>{join_form}
-{"" if mine else f'''<details><summary class="muted">主揪取消招募（舊版管理碼）</summary>
-<form method="post" action="/recruit/cancel">
-<input type="hidden" name="id" value="{r["id"]}">
-<label>管理碼</label><input name="token" required>
-<button type="submit" class="ghost">取消這一團</button></form></details>'''}</div>""")
+</div>""")
     pre = prefill or {}
     day_value = pre.get("date") or (date.today() + timedelta(days=1)).isoformat()
     store_value = html.escape(pre.get("store", ""), quote=True)
@@ -435,7 +432,8 @@ def recruit_section(message="", prefill=None, user=None):
             f'{"我發起" if r.get("host_account") == user["account"] else "我加入"}）<br>'
             f'{html.escape(r["store"])}・{r["date"]} {r["start"]} 開始，打 '
             f'{("%g" % r["hours"]) if r.get("hours") else "?"} 小時・'
-            f'已加入 {len(r["joined"])}/{r["need"]} 人</p></div>' for r in my)
+            f'已加入 {len(r["joined"])}/{r["need"]} 人'
+            f'{"・<b>已滿團成立 🎉</b>" if len(r["joined"]) >= r["need"] else ""}</p></div>' for r in my)
             if my else '<h2>我的團</h2><p class="muted">你還沒有發起或加入任何團。</p>')
         create_form = f'''<form method="post" action="/recruit">'''
     else:
@@ -459,7 +457,7 @@ def recruit_section(message="", prefill=None, user=None):
 placeholder="例如：新手友善、費用平分、請自備飲料"></textarea>
 <button type="submit">發起招募</button></form>
 <h2>目前招募中</h2>
-{''.join(cards) or '<p class="muted">目前沒有招募，當第一個主揪吧。</p>'}
+{''.join(cards) or '<p class="muted">目前沒有招募中的團，當第一個主揪吧。</p>'}
 </section>"""
 
 
@@ -544,14 +542,13 @@ def cancel_recruit(form, user=None):
         removed = False
         for r in items:
             own = bool(user) and r.get("host_account") == user["account"]
-            by_token = bool(form.get("token")) and secrets.compare_digest(r.get("token", ""), form["token"])
-            if r["id"] == form.get("id") and (own or by_token):
+            if r["id"] == form.get("id") and own:
                 removed = True
                 continue
             kept.append(r)
         if not removed:
             return recruit_page(
-                '<div class="card"><p class="unknown">只有主揪能取消這一團（舊版招募請輸入管理碼）。</p></div>', user)
+                '<div class="card"><p class="unknown">只有主揪能取消這一團。</p></div>', user)
         save_recruits(kept)
     return recruit_page('<div class="card"><p class="ok">招募已取消。</p></div>', user)
 
