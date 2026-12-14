@@ -72,8 +72,8 @@ PAGE = """<!doctype html><html lang="zh-Hant"><head><meta charset="utf-8">
 <link rel="apple-touch-icon" href="/favicon.png?v=2">
 <style>{STYLE}</style></head><body><main>
 <div class="toast" id="toast"></div>
-<header><h1><img src="/favicon.png?v=2" alt="" width="40" height="40"
-style="border-radius:10px;vertical-align:-9px;margin-right:8px">Linear Al積吧</h1>{account}</header>
+<header><h1><a href="/" style="color:inherit;text-decoration:none"><img src="/favicon.png?v=2" alt="" width="40" height="40"
+style="border-radius:10px;vertical-align:-9px;margin-right:8px">Linear Al積吧</a></h1>{account}</header>
 <form method="get" action="/">
 <label>你的位置（地址或地標）</label>
 <input name="location" value="{location}" placeholder="例如：新竹火車站">
