@@ -75,7 +75,7 @@ PAGE = """<!doctype html><html lang="zh-Hant"><head><meta charset="utf-8">
 style="border-radius:10px;vertical-align:-9px;margin-right:8px">ONE桌遊智慧定位與場地預約自動查詢</h1>{account}</header>
 <p class="muted">輸入位置與想預約的日期時段，自動找最近分店並查包廂空位。只查詢，不訂位。</p>
 <p><a href="#recruit"><b>約人招募在下方：發起或加入一團 ↓</b></a></p>
-<form method="post" action="/search">
+<form method="get" action="/">
 <label>你的位置（地址或地標）</label>
 <input name="location" value="{location}" placeholder="例如：新竹火車站">
 <button type="button" class="ghost" onclick="locate()">用目前定位</button>
@@ -549,6 +549,12 @@ def create_recruit(form, user=None):
             "created": datetime.now().isoformat(timespec="seconds")}
     with _lock:
         items = load_recruits()
+        dup = any(r.get("host_account") == user["account"] and r["title"] == item["title"]
+                  and r["store"] == item["store"] and r["date"] == item["date"]
+                  and r["start"] == item["start"] for r in items)
+        if dup:
+            return recruit_page(
+                '<div class="card"><p class="unknown">你已經發起過同一團了，沒有重複建立。</p></div>', user)
         items.append(item)
         save_recruits(items)
     return recruit_page(
@@ -647,6 +653,15 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Content-Length", "0")
         self.end_headers()
 
+    def redirect_msg(self, page_html, cookie=None):
+        # POST 後轉址到 GET 頁面，重新整理不會重送表單（PRG）
+        import re as _re
+        m = _re.search(r'<p class="(ok|unknown)">(.*?)</p>', page_html, _re.S)
+        text = _re.sub(r'<[^>]+>', '', m.group(2)).strip() if m else "完成"
+        kind = m.group(1) if m else "ok"
+        loc = f"/?msg={quote(text)}&kind={kind}#recruit"
+        return self.send_redirect(loc, cookie=cookie)
+
     def session_cookie(self, token):
         secure = "; Secure" if self.headers.get("X-Forwarded-Proto") == "https" else ""
         if token:
@@ -672,7 +687,25 @@ class Handler(BaseHTTPRequestHandler):
             return self.send_html(book_page(query))
         prefill = {k: query[k] for k in ("store", "date", "start", "hours") if query.get(k)}
         user = user_from_cookie(self.headers.get("Cookie"))
-        self.send_html(render(prefill=prefill or None, user=user))
+        message = ""
+        if query.get("msg"):
+            kind = "ok" if query.get("kind") == "ok" else "unknown"
+            message = (f'<div class="card"><p class="{kind}">'
+                       f'{html.escape(query["msg"][:120])}</p></div>')
+        if query.get("location") or (query.get("lat") and query.get("lng")):
+            form = dict(query)
+            if form.get("start_hour") is not None:
+                try:
+                    form["start"] = (f"{max(0, min(23, int(form['start_hour']))):02d}:"
+                                     f"{max(0, min(59, int(form.get('start_minute', 0)))):02d}")
+                except ValueError:
+                    form["start"] = "19:00"
+            try:
+                results = search(form, user)
+            except Exception as e:
+                results = f'<div class="card"><p class="unknown">查詢失敗：{html.escape(str(e))}</p></div>'
+            return self.send_html(render(results, form, message=message, user=user))
+        self.send_html(render(message=message, prefill=prefill or None, user=user))
 
     def do_POST(self):
         length = int(self.headers.get("Content-Length", 0))
@@ -691,27 +724,25 @@ class Handler(BaseHTTPRequestHandler):
                 user, token, err = (register_user(form) if path == "/register"
                                     else login_user(form))
                 if err:
-                    msg = f'<div class="card"><p class="unknown">{html.escape(err)}</p></div>'
-                    return self.send_html(render(message=msg))
+                    return self.send_redirect(f"/?msg={quote(err)}&kind=unknown&login=1")
                 nxt = form.get("next", "")
                 if nxt.startswith("/") and not nxt.startswith("//"):
                     return self.send_redirect(nxt, cookie=self.session_cookie(token))
-                msg = (f'<div class="card"><p class="ok">歡迎，{html.escape(user["nickname"])}！'
-                       '已登入，可以發起或加入招募了。</p></div>')
-                return self.send_html(render(message=msg, user=user),
-                                      cookie=self.session_cookie(token))
+                return self.send_redirect(
+                    f"/?msg={quote('歡迎，' + user['nickname'] + '！已登入，可以發起或加入招募了。')}&kind=ok#recruit",
+                    cookie=self.session_cookie(token))
             if path == "/logout":
                 logout_user(self.headers.get("Cookie"))
-                msg = '<div class="card"><p class="ok">已登出。</p></div>'
-                return self.send_html(render(message=msg), cookie=self.session_cookie(None))
+                return self.send_redirect(f"/?msg={quote('已登出。')}&kind=ok",
+                                          cookie=self.session_cookie(None))
             if path == "/recruit":
-                return self.send_html(create_recruit(form, user))
+                return self.redirect_msg(create_recruit(form, user))
             if path == "/recruit/join":
-                return self.send_html(join_recruit(form, user))
+                return self.redirect_msg(join_recruit(form, user))
             if path == "/recruit/leave":
-                return self.send_html(leave_recruit(form, user))
+                return self.redirect_msg(leave_recruit(form, user))
             if path == "/recruit/cancel":
-                return self.send_html(cancel_recruit(form, user))
+                return self.redirect_msg(cancel_recruit(form, user))
             results = search(form, user)
         except Exception as e:
             if path.startswith("/recruit") or path in ("/register", "/login", "/logout"):
