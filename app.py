@@ -68,11 +68,11 @@ border-radius:8px;padding:4px 12px;text-decoration:none;font-weight:700}
 PAGE = """<!doctype html><html lang="zh-Hant"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>ONE桌遊智慧定位與場地預約自動查詢</title>
-<link rel="icon" type="image/png" href="/favicon.png">
-<link rel="apple-touch-icon" href="/favicon.png">
+<link rel="icon" type="image/png" href="/favicon.png?v=2">
+<link rel="apple-touch-icon" href="/favicon.png?v=2">
 <style>{STYLE}</style></head><body><main>
 <div class="toast" id="toast"></div>
-<header><h1><img src="/favicon.png" alt="" width="40" height="40"
+<header><h1><img src="/favicon.png?v=2" alt="" width="40" height="40"
 style="border-radius:10px;vertical-align:-9px;margin-right:8px">ONE桌遊智慧定位與場地預約自動查詢</h1>{account}</header>
 <form method="get" action="/">
 <label>你的位置（地址或地標）</label>
