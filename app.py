@@ -35,15 +35,30 @@ button.ghost{background:#e2e8f0;color:#1c2733}
 a.btn{display:inline-block;background:#b45309;color:#fff;border-radius:8px;padding:6px 14px;text-decoration:none;font-weight:700}
 .ok{color:#15803d;font-weight:700} .no{color:#b91c1c;font-weight:700} .unknown{color:#b45309;font-weight:700}
 li{margin:5px 0} a{color:#0f766e} .muted{color:#64748b;font-size:14px}
+header{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
+header h1{margin:0}
+.authbar{display:flex;gap:8px;align-items:center;white-space:nowrap;padding-top:2px}
+.authbar button{width:auto;margin:0;padding:8px 16px;font-size:15px}
+.authbar .who{font-weight:700}
+.modal{display:none;position:fixed;inset:0;background:rgba(15,23,42,.55);z-index:50;
+align-items:flex-start;justify-content:center;padding:48px 16px;box-sizing:border-box}
+.modal.open{display:flex}
+.modal-box{background:#fff;border-radius:14px;padding:20px;width:100%;max-width:380px;
+box-shadow:0 10px 30px rgba(0,0,0,.25);max-height:85vh;overflow:auto}
+.modal-box h2{margin:0 0 4px}
+.tabs{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:12px 0 4px}
+.tabs button{margin:0;background:#e2e8f0;color:#1c2733}
+.tabs button.active{background:#0f766e;color:#fff}
+.modal-box form{box-shadow:none;padding:0;margin:0}
+.close-x{float:right;background:none;color:#64748b;width:auto;margin:0;padding:0 4px;font-size:22px}
 """
 
 PAGE = """<!doctype html><html lang="zh-Hant"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>ONE桌遊智慧定位與場地預約自動查詢</title>
 <style>{STYLE}</style></head><body><main>
-<h1>ONE桌遊智慧定位與場地預約自動查詢</h1>
+<header><h1>ONE桌遊智慧定位與場地預約自動查詢</h1>{account}</header>
 <p class="muted">輸入位置與想預約的日期時段，自動找最近分店並查包廂空位。只查詢，不訂位。</p>
-{account}
 <p><a href="#recruit"><b>約人招募在下方：發起或加入一團 ↓</b></a></p>
 <form method="post" action="/search">
 <label>你的位置（地址或地標）</label>
@@ -70,6 +85,18 @@ function locate(){{
     document.getElementById('locmsg').textContent='已取得目前定位，查詢時會優先使用';
   }},function(){{document.getElementById('locmsg').textContent='定位失敗，請改輸入地址或地標';}});
 }}
+function openAuth(tab){{
+  var m=document.getElementById('auth-modal'); if(!m) return;
+  m.classList.add('open'); switchAuth(tab||'login');
+}}
+function closeAuth(){{var m=document.getElementById('auth-modal'); if(m) m.classList.remove('open');}}
+function switchAuth(tab){{
+  document.getElementById('auth-login').style.display = tab==='login' ? '' : 'none';
+  document.getElementById('auth-register').style.display = tab==='register' ? '' : 'none';
+  document.getElementById('tab-login').classList.toggle('active', tab==='login');
+  document.getElementById('tab-register').classList.toggle('active', tab==='register');
+}}
+if(location.hash==='#account') openAuth('login');
 </script></main></body></html>"""
 
 
@@ -275,31 +302,36 @@ def logout_user(cookie_header):
         save_users(data)
 
 
-def account_section(user):
+def account_section(user):  # 右上角登入/註冊按鈕＋彈出視窗
     if user:
         return f"""
-<section id="account"><div class="card">
-<p>👋 <b>{html.escape(user['nickname'])}</b>（帳號：{html.escape(user['account'])}），已登入。
-<a href="#recruit">看我的招募 ↓</a></p>
+<div class="authbar"><span class="who">👋 {html.escape(user['nickname'])}</span>
 <form method="post" action="/logout" style="box-shadow:none;padding:0;margin:0">
-<button type="submit" class="ghost">登出</button></form></div></section>"""
+<button type="submit" class="ghost">登出</button></form></div>"""
     return """
-<section id="account"><div class="card"><h2>會員登入 / 註冊</h2>
-<p class="muted">查詢包廂不用登入；發起或加入招募需要帳號，這樣才看得到自己的團、也不怕暱稱被冒用。</p>
-<div class="row"><div>
-<form method="post" action="/login" style="box-shadow:none;padding:0;margin:0">
-<h3>登入</h3>
+<div class="authbar">
+<button type="button" class="ghost" onclick="openAuth('login')">登入</button>
+<button type="button" onclick="openAuth('register')">註冊</button></div>
+<div class="modal" id="auth-modal" onclick="if(event.target===this)closeAuth()">
+<div class="modal-box">
+<button type="button" class="close-x" onclick="closeAuth()" aria-label="關閉">✕</button>
+<h2>會員</h2>
+<p class="muted">查詢包廂不用登入；發起或加入招募需要帳號。</p>
+<div class="tabs">
+<button type="button" id="tab-login" onclick="switchAuth('login')">登入</button>
+<button type="button" id="tab-register" onclick="switchAuth('register')">註冊</button></div>
+<form method="post" action="/login" id="auth-login">
 <label>帳號</label><input name="account" maxlength="20" required autocomplete="username">
 <label>密碼</label><input type="password" name="password" required autocomplete="current-password">
-<button type="submit">登入</button></form></div><div>
-<form method="post" action="/register" style="box-shadow:none;padding:0;margin:0">
-<h3>註冊新帳號</h3>
+<button type="submit">登入</button></form>
+<form method="post" action="/register" id="auth-register" style="display:none">
 <label>暱稱</label><input name="nickname" maxlength="20" required placeholder="例如：小明">
 <label>帳號</label><input name="account" maxlength="20" required autocomplete="username"
 placeholder="3–20 個英文字母、數字或底線">
 <label>密碼</label><input type="password" name="password" required autocomplete="new-password"
 placeholder="至少 6 個字元">
-<button type="submit">註冊並登入</button></form></div></div></div></section>"""
+<button type="submit">註冊並登入</button></form>
+</div></div>"""
 
 
 # ---------- 約人招募 ----------
@@ -376,7 +408,7 @@ def recruit_section(message="", prefill=None, user=None):
 <input type="hidden" name="id" value="{r['id']}">
 <button type="submit">以「{html.escape(user['nickname'])}」加入這一團</button></form>"""
         else:
-            join_form = '<p class="muted"><a href="#account">先登入或註冊</a>，就能加入這一團。</p>'
+            join_form = '<p class="muted"><a href="#account" onclick="openAuth(\'login\')">先登入或註冊</a>，就能加入這一團。</p>'
         cards.append(f"""
 <div class="card"><h2>{html.escape(r['title'])}</h2>
 <p>{html.escape(r['store'])}<br>{r['date']} {r['start']} 開始，打 {('%g' % r['hours']) if r.get('hours') else '?'} 小時（到 {r['end']}）<br>
@@ -408,7 +440,7 @@ def recruit_section(message="", prefill=None, user=None):
         create_form = f'''<form method="post" action="/recruit">'''
     else:
         my_groups = ""
-        create_form = ('<div class="card"><p><a href="#account"><b>先登入或註冊</b></a>'
+        create_form = ('<div class="card"><p><a href="#account" onclick="openAuth(\'login\')"><b>先登入或註冊</b></a>'
                        '，就能發起招募；查詢包廂不用登入。</p></div>'
                        '<form method="post" action="/recruit" style="display:none">')
     return f"""
@@ -435,7 +467,7 @@ def recruit_page(message="", user=None):  # 招募已併入查詢頁，舊 /recr
     return render(message=message, user=user)
 
 
-NEED_LOGIN = ('<div class="card"><p class="unknown">請先<a href="#account">登入或註冊</a>'
+NEED_LOGIN = ('<div class="card"><p class="unknown">請先<a href="#account" onclick="openAuth(\'login\')">登入或註冊</a>'
               '，再發起或加入招募。</p></div>')
 
 
