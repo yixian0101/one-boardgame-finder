@@ -42,6 +42,9 @@ header{display:flex;justify-content:space-between;align-items:flex-start;gap:12p
 header h1{margin:0}
 .authbar{display:flex;gap:8px;align-items:center;white-space:nowrap;padding-top:2px}
 .authbar button{width:auto;margin:0;padding:8px 16px;font-size:15px}
+.spinner{display:inline-block;width:22px;height:22px;border:3px solid rgba(255,255,255,.35);
+border-top-color:#fff;border-radius:50%;animation:spin .7s linear infinite;vertical-align:-5px}
+@keyframes spin{to{transform:rotate(360deg)}}
 .authbar .who{font-weight:700}
 .modal{display:none;position:fixed;inset:0;background:rgba(41,37,36,.55);z-index:50;
 align-items:flex-start;justify-content:center;padding:48px 16px;box-sizing:border-box}
@@ -84,7 +87,7 @@ style="border-radius:10px;vertical-align:-9px;margin-right:8px">Linear Al積吧<
 <label>日期</label><input type="date" name="date" value="{day}" required>
 <div class="row"><div><label>開始（24 小時制）</label>{start_select}</div>
 <div><label>打幾小時</label>{hours_select}</div></div>
-<button type="submit">查詢空位</button>
+<button type="submit" id="search-btn">查詢空位</button>
 </form>
 {results}
 {recruit}
@@ -103,6 +106,10 @@ function locate(){{
     else msg.textContent='定位失敗，請改輸入地址或地標';
   }},{{timeout:10000,maximumAge:60000}});
 }}
+document.querySelector('form[action="/"]').addEventListener('submit',function(){{
+  var b=document.getElementById('search-btn');
+  b.disabled=true; b.innerHTML='<span class="spinner"></span>';
+}});
 // 進入網站自動定位（已查詢或已帶座標時不重複定位）
 if(!document.getElementById('lat').value && !new URLSearchParams(location.search).get('location')) locate();
 function openAuth(tab){{
