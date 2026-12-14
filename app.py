@@ -203,6 +203,12 @@ def search(form, user=None):
     if not used_routes:
         cards.append('<p class="muted">未設定 Google Maps API Key，距離為直線距離。</p>')
     for s in cand[:top]:
+        # 整修/暫停營業等非預約因素整店沒營業：只顯示店名、距離、地址
+        if any(k in s["name"] for k in ("暫停營業", "內部整修", "整修", "裝修", "停業", "休業", "籌備中")):
+            cards.append(
+                f'<div class="card"><h2>{html.escape(s["name"])}</h2>'
+                f'<p>直線距離約 {s["straight_km"]:.1f} km<br>{html.escape(s["address"])}</p></div>')
+            continue
         try:
             rooms, err = core.check_store_api(s, day, want)
         except Exception as e:  # API 暫時失敗時顯示原因，不讓整頁掛掉
