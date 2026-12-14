@@ -58,6 +58,9 @@ background:#292524;color:#fff8ee;padding:12px 28px;border-radius:999px;font-size
 box-shadow:0 8px 24px rgba(0,0,0,.3)}
 .toast.show{display:block}
 .auth-switch{text-align:center;margin:14px 0 2px}
+.mobile-login{display:none;background:#fff;border:2px solid #d97706;color:#b45309;
+border-radius:8px;padding:4px 12px;text-decoration:none;font-weight:700}
+@media (max-width:700px){.mobile-login{display:inline-block}}
 .auth-switch a{color:#0f766e;text-decoration:underline;cursor:pointer;font-weight:700}
 """
 
@@ -235,7 +238,9 @@ def search(form, user=None):
              f'再回來點直接訂購。</p>' if any(states) else "")
             + f'<p><a href="{nav}" target="_blank" rel="noopener">導航</a>　'
             f'<a href="{core.DETAIL.format(id=s["id"])}" target="_blank" rel="noopener">預約頁</a>　'
-            f'<a class="btn" href="{recruit_link}">在此店招募</a></p></div>')
+            + (f'<a class="mobile-login" href="{core.LOGIN}" target="_blank" rel="noopener">'
+               f'📱 先登入官網</a>　' if any(states) else "")
+            + f'<a class="btn" href="{recruit_link}">在此店招募</a></p></div>')
     return "".join(cards)
 
 
