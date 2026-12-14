@@ -46,52 +46,46 @@ def judge(text, want):  # 判讀包廂是否可預約 -> (True/False/None, 已�
     if re.search(r"額滿|客滿|已預約|不可預約|售完", text or ""): return False, []
     if re.search(r"可預約|立即預定|空位|可訂", text or ""): return True, []
     return None, []  # 沒時段資訊就待確認，不假裝有空位
-def geocode(address, precise=False):  # 地址/地標 -> (lat, lng)，有 Key 用 Google，否則免費 Nominatim
-    try:
-        if KEY:
-            r = httpx.get("https://maps.googleapis.com/maps/api/geocode/json", headers=UA, timeout=20,
+def geocode(address, precise=False):  # 地址/地標 -> (lat, lng)：Google(有Key) > Photon > ArcGIS > Nominatim
+    plain = address.removeprefix("台灣").strip()
+    no_house = re.sub(r"\d+號.*$", "", plain).strip()
+    road = re.sub(r"(路|街|大道)([一二三四五六七八九十]+段)?.*$", r"\1\2", no_house).strip()
+    queries = list(dict.fromkeys([plain, address, no_house, road] if precise else [no_house, road, plain, address]))
+    def photon(q):
+        r = httpx.get("https://photon.komoot.io/api/", headers=UA, timeout=15,
+                      params={"q": q, "limit": 1}).json()
+        f = (r.get("features") or [None])[0]
+        return (f["geometry"]["coordinates"][1], f["geometry"]["coordinates"][0]) if f else None
+    def arcgis(q):
+        r = httpx.get("https://geocode.arcgis.com/arcgis/rest/services/World/GeocodeServer/findAddressCandidates",
+                      headers=UA, timeout=15, params={"f": "json", "SingleLine": q,
+                      "maxLocations": 1, "sourceCountry": "TWN"}).json()
+        c = (r.get("candidates") or [None])[0]
+        return (c["location"]["y"], c["location"]["x"]) if c else None
+    def nominatim(q):
+        resp = httpx.get("https://nominatim.openstreetmap.org/search", headers=UA, timeout=15,
+                         params={"q": q, "format": "json", "limit": 1, "countrycodes": "tw"})
+        time.sleep(1.2)  # Nominatim 政策：每秒最多 1 次
+        r = resp.json() if resp.status_code == 200 else []
+        return (float(r[0]["lat"]), float(r[0]["lon"])) if r else None
+    if KEY:
+        try:
+            r = httpx.get("https://maps.googleapis.com/maps/api/geocode/json", headers=UA, timeout=15,
                           params={"address": address, "language": "zh-TW", "region": "tw", "key": KEY}).json()
             if r.get("status") == "OK" and r.get("results"):
-                loc = r["results"][0]["geometry"]["location"]
-                return loc["lat"], loc["lng"]
-        # Nominatim 對台灣完整門牌常查不到，分店先查路段少重試；precise 先查完整地址
-        plain = address.removeprefix("台灣").strip()
-        no_house = re.sub(r"\d+號.*$", "", plain).strip()
-        road = re.sub(r"(路|街|大道)([一二三四五六七八九十]+段)?.*$", r"\1\2", no_house).strip()
-        order = [address, plain, no_house, road] if precise else [no_house, road, plain, address]
-        for query in dict.fromkeys(order):
-            if not query:
+                loc = r["results"][0]["geometry"]["location"]; return loc["lat"], loc["lng"]
+        except Exception as e:
+            print(f"  Google 定位失敗，改用免費服務：{e}", file=sys.stderr)
+    for provider in (photon, arcgis, nominatim):  # 任一服務被擋/失敗就換下一個，不中斷
+        for q in queries:
+            if not q:
                 continue
-            resp = httpx.get("https://nominatim.openstreetmap.org/search", headers=UA, timeout=20,
-                             params={"q": query, "format": "json", "limit": 1, "countrycodes": "tw"})
-            time.sleep(1.2)  # Nominatim 政策：每秒最多 1 次
-            if resp.status_code == 429:  # 被限流就等久一點重試一次
-                print("  定位服務限流（429），等 15 秒重試…", file=sys.stderr)
-                time.sleep(15)
-                resp = httpx.get("https://nominatim.openstreetmap.org/search", headers=UA, timeout=20,
-                                 params={"q": query, "format": "json", "limit": 1, "countrycodes": "tw"})
-                time.sleep(1.2)
-            if resp.status_code != 200:
-                print(f"  定位服務回應 {resp.status_code}，查詢：{query}", file=sys.stderr)
-                continue
-            r = resp.json()
-            if r:
-                return float(r[0]["lat"]), float(r[0]["lon"])
-        # Nominatim 在雲端 IP 可能被擋，備援 Photon / ArcGIS（免費免 Key）
-        for query in dict.fromkeys([plain, address]):
-            r = httpx.get("https://photon.komoot.io/api/", headers=UA, timeout=20,
-                          params={"q": query, "limit": 1}).json()
-            feats = r.get("features") or []
-            if feats:
-                lng, lat = feats[0]["geometry"]["coordinates"]; return lat, lng
-            r = httpx.get("https://geocode.arcgis.com/arcgis/rest/services/World/GeocodeServer/findAddressCandidates",
-                          headers=UA, timeout=20, params={"f": "json", "SingleLine": query,
-                          "maxLocations": 1, "sourceCountry": "TWN"}).json()
-            cand = r.get("candidates") or []
-            if cand:
-                loc = cand[0]["location"]; return loc["y"], loc["x"]
-    except (httpx.HTTPError, ValueError, KeyError, IndexError) as e:
-        print(f"  定位請求失敗：{e}", file=sys.stderr)
+            try:
+                hit = provider(q)
+            except Exception as e:
+                print(f"  定位服務 {provider.__name__} 失敗：{e}", file=sys.stderr); break
+            if hit:
+                return hit
     return None
 def fill_routes(origin, stores, mode="driving"):  # 只對初篩候選店呼叫 Routes API，省費用
     if not KEY or not stores:
