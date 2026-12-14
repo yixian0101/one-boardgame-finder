@@ -1,0 +1,10 @@
+services:
+  - type: web
+    name: one-boardgame-finder
+    runtime: python
+    plan: free
+    buildCommand: pip install httpx
+    startCommand: python app.py
+    envVars:
+      - key: GOOGLE_MAPS_API_KEY
+        sync: false
