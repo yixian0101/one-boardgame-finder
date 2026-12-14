@@ -4,7 +4,7 @@
 import unittest
 from datetime import date, datetime
 import main
-from main import check_store_api, haversine, interval, judge, TW
+from main import check_store_api, haversine, interval, judge, rooms_from_html, TW
 
 
 class TestMain(unittest.TestCase):
@@ -41,6 +41,14 @@ class TestMain(unittest.TestCase):
         self.assertEqual(err, "")
         self.assertFalse(rooms["VIP包廂（$350/小時）"][0])  # 18:00-23:59 與期望衝突
         self.assertTrue(rooms["小包（$250/小時）"][0])
+
+
+    def test_beautifulsoup_html(self):  # BeautifulSoup 解析詳情頁 HTML 備援
+        doc = ("<body><div><div>布加迪VIP</div><div>已預約 18:00-24:00</div></div>"
+               "<div><div>B1-1小包</div><div>可預約</div></div></body>")
+        rooms = rooms_from_html(doc, self.want)
+        self.assertFalse(rooms["布加迪VIP"][0])
+        self.assertTrue(rooms["B1-1小包"][0])
 
 
 if __name__ == "__main__":

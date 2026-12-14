@@ -188,10 +188,14 @@ python -m unittest test_main -v
 逐店依序查詢、請求間隔 0.8 秒，避免影響平台正常營運；
 請遵守 Google Maps Platform 服務條款與 ONE桌遊平台規範。
 
+包廂空位主要用官方公開 API（`storesList`/`getRoom`）查詢；API 判讀不到時，
+備援流程會用 BeautifulSoup（`rooms_from_html`）解析官方分店詳情頁 HTML，
+找包廂區塊並判讀已預約時段。
+
 ## 網站版（app.py）
 
 先在本機跑（Windows 最簡單）：解壓縮後直接雙擊專案資料夾裡的
-`run-web.bat`。它會自動建立 `.venv`、安裝 `httpx`、啟動網站並開啟
+`run-web.bat`。它會自動建立 `.venv`、安裝 `httpx`、`beautifulsoup4`、啟動網站並開啟
 瀏覽器，不用自己打指令。要停止網站，在它開的視窗按 `Ctrl+C`
 或直接關閉視窗。
 
@@ -207,7 +211,7 @@ python -m unittest test_main -v
 
 1. 把專案推到 GitHub（`.env`、`auth_state.json`、`api_dump.jsonl` 不要上傳）。
 2. 到 Render 選 New → Blueprint，連接該 GitHub repo；專案內的
-   `render.yaml` 已設定 Build Command `pip install httpx`、
+   `render.yaml` 已設定 Build Command `pip install httpx beautifulsoup4`、
    Start Command `python app.py`。
 3. 若要用 Google 路程時間，在 Render 的 Environment 設定
    `GOOGLE_MAPS_API_KEY`（不要寫進程式碼或 GitHub）。
@@ -217,7 +221,9 @@ python -m unittest test_main -v
 
 ### 約人招募
 
-網站首頁點「約人招募」或直接開 `/recruit`：
+招募區和查詢在同一頁：首頁查詢表單下方就是約人招募，查詢結果的
+每家店旁有「在此店招募」按鈕（自動填好店名與查詢時段）；該店有人
+招募中時，店名下方會顯示「本店有人招募中」標示。
 
 - 發起招募：填標題（例如「麻將三缺一」）、地點、日期時段、還缺幾人、主揪暱稱。
   發起後會給一組管理碼，取消招募時要用，請記下來。

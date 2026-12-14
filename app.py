@@ -13,7 +13,7 @@ import time
 from datetime import date, datetime, timedelta
 from pathlib import Path
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-from urllib.parse import parse_qs, quote_plus, urlparse
+from urllib.parse import parse_qs, quote, urlparse
 
 import main as core  # 重用 CLI 的 API 查詢、距離、路程時間邏輯
 
@@ -28,6 +28,8 @@ input,select,textarea{width:100%;box-sizing:border-box;padding:10px;border:1px s
 button{width:100%;margin-top:16px;padding:12px;border:0;border-radius:10px;background:#0f766e;
 color:#fff;font-size:17px;font-weight:700;cursor:pointer}
 button.ghost{background:#e2e8f0;color:#1c2733}
+.badge{display:inline-block;background:#fef3c7;color:#92400e;border:1px solid #f59e0b;border-radius:999px;padding:2px 10px;font-weight:700;font-size:14px}
+a.btn{display:inline-block;background:#b45309;color:#fff;border-radius:8px;padding:6px 14px;text-decoration:none;font-weight:700}
 .ok{color:#15803d;font-weight:700} .no{color:#b91c1c;font-weight:700} .unknown{color:#b45309;font-weight:700}
 li{margin:5px 0} a{color:#0f766e} .muted{color:#64748b;font-size:14px}
 """
@@ -38,7 +40,7 @@ PAGE = """<!doctype html><html lang="zh-Hant"><head><meta charset="utf-8">
 <style>{STYLE}</style></head><body><main>
 <h1>ONE桌遊智慧定位與場地預約自動查詢</h1>
 <p class="muted">輸入位置與想預約的日期時段，自動找最近分店並查包廂空位。只查詢，不訂位。</p>
-<p><a href="/recruit"><b>約人招募：發起或加入一團 →</b></a></p>
+<p><a href="#recruit"><b>約人招募在下方：發起或加入一團 ↓</b></a></p>
 <form method="post" action="/search">
 <label>你的位置（地址或地標）</label>
 <input name="location" value="{location}" placeholder="例如：新竹火車站">
@@ -58,6 +60,7 @@ PAGE = """<!doctype html><html lang="zh-Hant"><head><meta charset="utf-8">
 <button type="submit">查詢空位</button>
 </form>
 {results}
+{recruit}
 <script>
 function locate(){{
   if(!navigator.geolocation){{document.getElementById('locmsg').textContent='此瀏覽器不支援定位';return;}}
@@ -70,7 +73,7 @@ function locate(){{
 </script></main></body></html>"""
 
 
-def render(results="", form=None):
+def render(results="", form=None, message="", prefill=None):
     form = form or {}
     mode = form.get("mode", "driving")
     values = {
@@ -81,6 +84,7 @@ def render(results="", form=None):
         "day": form.get("date") or (date.today() + timedelta(days=1)).isoformat(),
         "start": form.get("start", "19:00"), "end": form.get("end", "23:00"),
         "results": results, "STYLE": STYLE,
+        "recruit": recruit_section(message, prefill),
     }
     for name in ("driving", "walking", "bicycling", "transit"):
         values["sel_" + name] = " selected" if mode == name else ""
@@ -130,11 +134,20 @@ def search(form):
             + (f"（已預約：{html.escape(', '.join(booked))}）" if booked else "") + "</li>"
             for name, (ok, booked) in rooms.items())
         nav = f"https://maps.google.com/?q={s['lat']:.6f},{s['lng']:.6f}"
+        here = recruits_for_store(s["name"])  # 這家店目前有人招募嗎
+        badge = ""
+        if here:
+            titles = "、".join(html.escape(r["title"]) for r in here[:3])
+            badge = (f'<p><span class="badge">🔥 本店有人招募中（{len(here)} 團）</span> '
+                     f'<a href="#recruit">{titles}</a></p>')
+        recruit_link = (f"/?store={quote(s['name'])}&date={day.isoformat()}"
+                        f"&start={form.get('start', '19:00')}&end={form.get('end', '23:00')}#recruit")
         cards.append(
-            f'<div class="card"><h2>{html.escape(s["name"])}</h2><p>{dist}<br>'
+            f'<div class="card"><h2>{html.escape(s["name"])}</h2>{badge}<p>{dist}<br>'
             f'{html.escape(s["address"])}<br>{status}</p><ul>{items}</ul>'
             f'<p><a href="{nav}" target="_blank" rel="noopener">導航</a>　'
-            f'<a href="{core.DETAIL.format(id=s["id"])}" target="_blank" rel="noopener">預約頁</a></p></div>')
+            f'<a href="{core.DETAIL.format(id=s["id"])}" target="_blank" rel="noopener">預約頁</a>　'
+            f'<a class="btn" href="{recruit_link}">在此店招募</a></p></div>')
     return "".join(cards)
 
 
@@ -157,7 +170,23 @@ def save_recruits(items):
     RECRUIT_DB.write_text(json.dumps(items, ensure_ascii=False, indent=2), encoding="utf-8")
 
 
-def recruit_page(message=""):
+def _norm(text):  # 店名比對忽略空白/標點/emoji
+    return "".join(c for c in (text or "") if c.isalnum()).lower()
+
+
+def recruits_for_store(store_name):  # 未過期、未滿團、且地點對得上這家店的招募
+    key = _norm(store_name)
+    out = []
+    for r in load_recruits():
+        if r["date"] < date.today().isoformat() or len(r["joined"]) >= r["need"]:
+            continue
+        place = _norm(r["store"])
+        if place and (place in key or key in place):
+            out.append(r)
+    return out
+
+
+def recruit_section(message="", prefill=None):
     items = [r for r in load_recruits() if r["date"] >= date.today().isoformat()]
     items.sort(key=lambda r: (r["date"], r["start"]))
     cards = []
@@ -183,26 +212,35 @@ def recruit_page(message=""):
 <input type="hidden" name="id" value="{r['id']}">
 <label>管理碼</label><input name="token" required>
 <button type="submit" class="ghost">取消這一團</button></form></details></div>""")
-    tomorrow = (date.today() + timedelta(days=1)).isoformat()
-    return f"""<!doctype html><html lang="zh-Hant"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>約人招募</title><style>{STYLE}</style></head><body><main>
-<h1>約人招募</h1><p><a href="/">← 回包廂查詢</a></p>
-{message}
+    pre = prefill or {}
+    day_value = pre.get("date") or (date.today() + timedelta(days=1)).isoformat()
+    store_value = html.escape(pre.get("store", ""), quote=True)
+    start_value = html.escape(pre.get("start", "19:00"), quote=True)
+    end_value = html.escape(pre.get("end", "23:00"), quote=True)
+    hint = (f'<p class="ok">已幫你填好「{store_value}」與查詢時段，填標題和暱稱就能發起。</p>'
+            if store_value else "")
+    return f"""
+<section id="recruit"><h1>約人招募</h1>
+<p class="muted">在這裡發起招募（例如麻將三缺一），別人看到就能按加入。查詢結果的店家旁也有「在此店招募」按鈕。</p>
+{message}{hint}
 <form method="post" action="/recruit">
 <label>招募標題</label><input name="title" maxlength="40" required placeholder="例如：麻將三缺一">
-<label>地點（分店或地點）</label><input name="store" maxlength="40" required placeholder="例如：IN FUN新竹店">
-<div class="row"><div><label>日期</label><input type="date" name="date" value="{tomorrow}" required></div>
+<label>地點（分店或地點）</label><input name="store" maxlength="40" required value="{store_value}" placeholder="例如：IN FUN新竹店">
+<div class="row"><div><label>日期</label><input type="date" name="date" value="{day_value}" required></div>
 <div><label>還缺幾人</label><input type="number" name="need" value="1" min="1" max="20" required></div></div>
-<div class="row"><div><label>開始</label><input type="time" name="start" value="19:00" required></div>
-<div><label>結束</label><input type="time" name="end" value="23:00" required></div></div>
+<div class="row"><div><label>開始</label><input type="time" name="start" value="{start_value}" required></div>
+<div><label>結束</label><input type="time" name="end" value="{end_value}" required></div></div>
 <label>你的暱稱（主揪）</label><input name="host" maxlength="20" required>
 <label>備註（選填）</label><textarea name="note" maxlength="200" rows="2"
 placeholder="例如：新手友善、費用平分、請自備飲料"></textarea>
 <button type="submit">發起招募</button></form>
 <h2>目前招募中</h2>
 {''.join(cards) or '<p class="muted">目前沒有招募，當第一個主揪吧。</p>'}
-</main></body></html>"""
+</section>"""
+
+
+def recruit_page(message=""):  # 招募已併入查詢頁，舊 /recruit 連結也回到同一頁
+    return render(message=message)
 
 
 def create_recruit(form):
@@ -269,10 +307,9 @@ class Handler(BaseHTTPRequestHandler):
         self.wfile.write(data)
 
     def do_GET(self):
-        if urlparse(self.path).path == "/recruit":
-            self.send_html(recruit_page())
-        else:
-            self.send_html(render())
+        query = {k: v[0] for k, v in parse_qs(urlparse(self.path).query).items()}
+        prefill = {k: query[k] for k in ("store", "date", "start", "end") if query.get(k)}
+        self.send_html(render(prefill=prefill or None))
 
     def do_POST(self):
         length = int(self.headers.get("Content-Length", 0))

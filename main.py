@@ -7,6 +7,7 @@ from datetime import date, datetime, time as dtime, timedelta, timezone
 from pathlib import Path
 from urllib.parse import quote_plus
 import httpx
+from bs4 import BeautifulSoup  # BeautifulSoup：解析官方詳情頁 HTML 備援判讀包廂
 ROOT = Path(__file__).resolve().parent
 BASE, LOGIN = "https://one.onegame.tw/#/", "https://one.onegame.tw/#/pages/login/index"
 DETAIL = "https://one.onegame.tw/#/pages/shopDetails/index?id={id}"
@@ -221,6 +222,28 @@ def check_store_api(store, day, want):  # 直接打 getRoom API 查指定日期�
     return rooms, ""
 ROOM_RE = re.compile(r"包廂|房間|桌位|VIP|小包|中包|大包|豪華|主題房", re.I)
 NOISE_RE = re.compile(r"只看空閒|全部|規範|異常|續單|遙控器|借用|換位|提前|⚠|📍")  # 公告/篩選 UI，不是包廂
+def rooms_from_html(page_html, want):  # BeautifulSoup 解析詳情頁 HTML，找包廂區塊判讀空位
+    soup = BeautifulSoup(page_html or "", "html.parser")
+    for tag in soup(["script", "style", "noscript"]):
+        tag.decompose()  # 去掉程式碼/樣式，只留看得見的文字
+    rooms = {}
+    for el in soup.find_all(string=ROOM_RE):  # 找含「包廂/VIP/小包」等關鍵字的文字節點
+        name = el.strip()
+        if not name or len(name) > 25 or NOISE_RE.search(name) or name in rooms:
+            continue
+        block = el.parent  # 往上找包住時段資訊的卡片區塊（最多爬 4 層）
+        for _ in range(4):
+            if block.parent is None or TIME_RE.search(block.get_text(" ", strip=True)):
+                break
+            up = block.parent.get_text(" ", strip=True)
+            if len(up) > 200 or len(ROOM_RE.findall(up)) > 1:  # 再往上會包到別間包廂
+                break
+            block = block.parent
+        rooms[name] = judge(block.get_text("\n", strip=True), want)
+    if rooms:
+        return rooms
+    text = soup.get_text("\n")  # 找不到區塊就退回純文字切行
+    return rooms_from([], text, want)
 def rooms_from(payloads, text, want):  # 先辨識 API JSON 包廂，不行再切頁面文字
     rooms = {}
     for p in payloads:
@@ -327,6 +350,8 @@ def check_store(ctx, store, day, want):  # 查一家店包廂狀態 -> (rooms, e
         page.wait_for_timeout(1500)
         body = page.inner_text("body")
         rooms = rooms_from(payloads, body, want)
+        if not any(v[0] is not None for v in rooms.values()):
+            rooms = rooms_from_html(page.content(), want) or rooms  # API/文字判讀不到時用 BeautifulSoup 解析 HTML
         if not rooms:  # 印出實際停留頁面，判斷是沒點進去、登入牆還是解析問題
             lines = [ln.strip() for ln in body.splitlines() if ln.strip()][:80]
             print(f"  [除錯] {store['name']} 停在 {page.url}\n  [除錯] " + " | ".join(lines)[:2000],
