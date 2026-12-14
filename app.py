@@ -85,8 +85,8 @@ style="border-radius:10px;vertical-align:-9px;margin-right:8px">Linear Al積吧<
 <input type="hidden" name="lng" id="lng" value="{lng}">
 <p class="muted" id="locmsg">{locmsg}</p>
 <label>日期</label><input type="date" name="date" value="{day}" required>
-<div class="row"><div><label>開始（24 小時制）</label>{start_select}</div>
-<div><label>打幾小時</label>{hours_select}</div></div>
+<div class="row"><div><label>開始</label>{start_select}</div>
+<div><label>幾小</label>{hours_select}</div></div>
 <button type="submit" id="search-btn">查詢空位</button>
 </form>
 {results}
@@ -520,8 +520,8 @@ def recruit_section(message="", prefill=None, user=None):
 <label>地點（分店或地點）</label><input name="store" maxlength="40" required value="{store_value}" placeholder="例如：IN FUN新竹店">
 <div class="row"><div><label>日期</label><input type="date" name="date" value="{day_value}" required></div>
 <div><label>還缺幾人</label><select name="need"><option value="1" selected>1 人</option><option value="2">2 人</option><option value="3">3 人</option></select></div></div>
-<div class="row"><div><label>開始（24 小時制）</label>{time_select(start_value)}</div>
-<div><label>打幾小時</label>{hours_select(hours_value)}</div></div>
+<div class="row"><div><label>開始</label>{time_select(start_value)}</div>
+<div><label>幾小</label>{hours_select(hours_value)}</div></div>
 <label>備註（選填）</label><textarea name="note" maxlength="200" rows="2"
 placeholder="例如：新手友善、費用平分、請自備飲料"></textarea>
 <button type="submit">發起招募</button></form>
