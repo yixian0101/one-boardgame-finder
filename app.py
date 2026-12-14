@@ -26,7 +26,8 @@ main{max-width:760px;margin:0 auto;padding:20px 16px 48px}
 h1{font-size:22px} form,.card{background:#fffdf8;border:1px solid #f0e4d3;border-radius:14px;padding:16px;margin:14px 0;
 box-shadow:0 2px 8px rgba(120,72,20,.08)}
 label{display:block;margin:12px 0 4px;font-weight:600}
-input,select,textarea{width:100%;box-sizing:border-box;padding:10px;border:1px solid #e7ddd0;background:#fffcf7;color:#292524;border-radius:8px;font-size:16px}
+input,select,textarea{width:100%;box-sizing:border-box;padding:10px;border:1px solid #e7ddd0;background:#fffcf7;color:#292524;border-radius:8px;font-size:16px;min-width:0;max-width:100%}
+input[type=date]{-webkit-appearance:none;appearance:none;text-align:left}
 .row{display:grid;grid-template-columns:1fr 1fr;gap:12px}
 .time24{display:grid;grid-template-columns:1fr auto 1fr;gap:6px;align-items:center}
 .time24 span{font-weight:700}
