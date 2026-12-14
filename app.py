@@ -101,7 +101,7 @@ function locate(){{
     document.getElementById('lng').value=p.coords.longitude;
     msg.textContent='已取得目前定位，查詢時會優先使用';
   }},function(e){{
-    if(e.code===1) msg.textContent='定位權限被拒絕：請到手機「設定 → 隱私權與安全性 → 定位服務」開啟，並允許瀏覽器使用定位，再重新整理；或改輸入地址或地標';
+    if(e.code===1) msg.textContent='';
     else if(e.code===3) msg.textContent='定位逾時，請再按一次「用目前定位」，或改輸入地址或地標';
     else msg.textContent='定位失敗，請改輸入地址或地標';
   }},{{timeout:10000,maximumAge:60000}});
