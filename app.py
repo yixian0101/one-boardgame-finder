@@ -21,40 +21,40 @@ from urllib.parse import parse_qs, quote, urlparse
 import main as core  # 重用 CLI 的 API 查詢、距離、路程時間邏輯
 
 STYLE = """
-body{font-family:system-ui,"Microsoft JhengHei",sans-serif;margin:0;background:#f4f6f8;color:#1c2733}
+body{font-family:system-ui,"Microsoft JhengHei",sans-serif;margin:0;background:#fff8ee;color:#292524}
 main{max-width:760px;margin:0 auto;padding:20px 16px 48px}
-h1{font-size:22px} form,.card{background:#fff;border-radius:14px;padding:16px;margin:14px 0;
-box-shadow:0 1px 6px rgba(0,0,0,.08)}
+h1{font-size:22px} form,.card{background:#fffdf8;border:1px solid #f0e4d3;border-radius:14px;padding:16px;margin:14px 0;
+box-shadow:0 2px 8px rgba(120,72,20,.08)}
 label{display:block;margin:12px 0 4px;font-weight:600}
-input,select,textarea{width:100%;box-sizing:border-box;padding:10px;border:1px solid #cbd5e1;border-radius:8px;font-size:16px}
+input,select,textarea{width:100%;box-sizing:border-box;padding:10px;border:1px solid #e7ddd0;background:#fffcf7;color:#292524;border-radius:8px;font-size:16px}
 .row{display:grid;grid-template-columns:1fr 1fr;gap:12px}
 .time24{display:grid;grid-template-columns:1fr auto 1fr;gap:6px;align-items:center}
 .time24 span{font-weight:700}
 button{width:100%;margin-top:16px;padding:12px;border:0;border-radius:10px;background:#0f766e;
 color:#fff;font-size:17px;font-weight:700;cursor:pointer}
-button.ghost{background:#e2e8f0;color:#1c2733}
+button.ghost{background:#f5ede3;color:#44403c}
 .badge{display:inline-block;background:#fef3c7;color:#92400e;border:1px solid #f59e0b;border-radius:999px;padding:2px 10px;font-weight:700;font-size:14px}
-a.btn{display:inline-block;background:#b45309;color:#fff;border-radius:8px;padding:6px 14px;text-decoration:none;font-weight:700}
+a.btn{display:inline-block;background:#d97706;color:#fff;border-radius:8px;padding:6px 14px;text-decoration:none;font-weight:700}
 .ok{color:#15803d;font-weight:700} .no{color:#b91c1c;font-weight:700} .unknown{color:#b45309;font-weight:700}
-li{margin:5px 0} a{color:#0f766e} .muted{color:#64748b;font-size:14px}
+li{margin:5px 0} a{color:#0f766e} .muted{color:#78716c;font-size:14px}
 header{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
 header h1{margin:0}
 .authbar{display:flex;gap:8px;align-items:center;white-space:nowrap;padding-top:2px}
 .authbar button{width:auto;margin:0;padding:8px 16px;font-size:15px}
 .authbar .who{font-weight:700}
-.modal{display:none;position:fixed;inset:0;background:rgba(15,23,42,.55);z-index:50;
+.modal{display:none;position:fixed;inset:0;background:rgba(41,37,36,.55);z-index:50;
 align-items:flex-start;justify-content:center;padding:48px 16px;box-sizing:border-box}
 .modal.open{display:flex}
-.modal-box{background:#fff;border-radius:14px;padding:20px;width:100%;max-width:380px;
+.modal-box{background:#fffdf8;border-radius:14px;padding:20px;width:100%;max-width:380px;
 box-shadow:0 10px 30px rgba(0,0,0,.25);max-height:85vh;overflow:auto}
 .modal-box h2{margin:0 0 4px}
 .tabs{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:12px 0 4px}
-.tabs button{margin:0;background:#e2e8f0;color:#1c2733}
+.tabs button{margin:0;background:#f5ede3;color:#44403c}
 .tabs button.active{background:#0f766e;color:#fff}
 .modal-box form{box-shadow:none;padding:0;margin:0}
-.close-x{float:right;background:none;color:#64748b;width:auto;margin:0;padding:0 4px;font-size:22px}
+.close-x{float:right;background:none;color:#78716c;width:auto;margin:0;padding:0 4px;font-size:22px}
 .toast{display:none;position:fixed;top:24px;left:50%;transform:translateX(-50%);z-index:60;
-background:#1c2733;color:#fff;padding:12px 28px;border-radius:999px;font-size:17px;font-weight:700;
+background:#292524;color:#fff8ee;padding:12px 28px;border-radius:999px;font-size:17px;font-weight:700;
 box-shadow:0 8px 24px rgba(0,0,0,.3)}
 .toast.show{display:block}
 .auth-switch{text-align:center;margin:14px 0 2px}
