@@ -140,8 +140,9 @@ def search(form):
             titles = "、".join(html.escape(r["title"]) for r in here[:3])
             badge = (f'<p><span class="badge">🔥 本店有人招募中（{len(here)} 團）</span> '
                      f'<a href="#recruit">{titles}</a></p>')
+        hours = (want[1] - want[0]).total_seconds() / 3600
         recruit_link = (f"/?store={quote(s['name'])}&date={day.isoformat()}"
-                        f"&start={form.get('start', '19:00')}&end={form.get('end', '23:00')}#recruit")
+                        f"&start={form.get('start', '19:00')}&hours={hours:g}#recruit")
         cards.append(
             f'<div class="card"><h2>{html.escape(s["name"])}</h2>{badge}<p>{dist}<br>'
             f'{html.escape(s["address"])}<br>{status}</p><ul>{items}</ul>'
@@ -203,7 +204,7 @@ def recruit_section(message="", prefill=None):
 <button type="submit">加入這一團</button></form>"""
         cards.append(f"""
 <div class="card"><h2>{html.escape(r['title'])}</h2>
-<p>{html.escape(r['store'])}<br>{r['date']} {r['start']}–{r['end']}<br>
+<p>{html.escape(r['store'])}<br>{r['date']} {r['start']} 開始，打 {('%g' % r['hours']) if r.get('hours') else '?'} 小時（到 {r['end']}）<br>
 主揪：{html.escape(r['host'])}　{status}（{len(joined)}/{need}）<br>
 已加入：{members}</p>
 <p>{html.escape(r['note'])}</p>{join_form}
@@ -216,7 +217,7 @@ def recruit_section(message="", prefill=None):
     day_value = pre.get("date") or (date.today() + timedelta(days=1)).isoformat()
     store_value = html.escape(pre.get("store", ""), quote=True)
     start_value = html.escape(pre.get("start", "19:00"), quote=True)
-    end_value = html.escape(pre.get("end", "23:00"), quote=True)
+    hours_value = html.escape(str(pre.get("hours", "4")), quote=True)
     hint = (f'<p class="ok">已幫你填好「{store_value}」與查詢時段，填標題和暱稱就能發起。</p>'
             if store_value else "")
     return f"""
@@ -229,7 +230,7 @@ def recruit_section(message="", prefill=None):
 <div class="row"><div><label>日期</label><input type="date" name="date" value="{day_value}" required></div>
 <div><label>還缺幾人</label><input type="number" name="need" value="1" min="1" max="20" required></div></div>
 <div class="row"><div><label>開始</label><input type="time" name="start" value="{start_value}" required></div>
-<div><label>結束</label><input type="time" name="end" value="{end_value}" required></div></div>
+<div><label>打幾小時</label><input type="number" name="hours" value="{hours_value}" min="1" max="12" step="0.5" required></div></div>
 <label>你的暱稱（主揪）</label><input name="host" maxlength="20" required>
 <label>備註（選填）</label><textarea name="note" maxlength="200" rows="2"
 placeholder="例如：新手友善、費用平分、請自備飲料"></textarea>
@@ -251,10 +252,13 @@ def create_recruit(form):
     if day < date.today():
         return recruit_page('<div class="card"><p class="unknown">日期不能是過去。</p></div>')
     need = max(1, min(20, int(form.get("need", 1))))
+    hours = max(0.5, min(12, float(form.get("hours", 4))))
+    start_dt = datetime.combine(day, datetime.strptime(form.get("start", "19:00"), "%H:%M").time())
+    end_text = (start_dt + timedelta(hours=hours)).strftime("%H:%M")
     token = secrets.token_hex(3)
     item = {"id": secrets.token_hex(4), "title": title[:40], "store": store[:40],
             "date": day.isoformat(), "start": form.get("start", "19:00"),
-            "end": form.get("end", "23:00"), "need": need, "host": host[:20],
+            "hours": hours, "end": end_text, "need": need, "host": host[:20],
             "note": form.get("note", "")[:200], "joined": [], "token": token,
             "created": datetime.now().isoformat(timespec="seconds")}
     with _lock:
@@ -308,7 +312,7 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_GET(self):
         query = {k: v[0] for k, v in parse_qs(urlparse(self.path).query).items()}
-        prefill = {k: query[k] for k in ("store", "date", "start", "end") if query.get(k)}
+        prefill = {k: query[k] for k in ("store", "date", "start", "hours") if query.get(k)}
         self.send_html(render(prefill=prefill or None))
 
     def do_POST(self):
