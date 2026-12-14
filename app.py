@@ -12,7 +12,7 @@ import os
 import secrets
 import threading
 import time
-from datetime import date, datetime, timedelta
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 from http.cookies import SimpleCookie
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -57,6 +57,8 @@ box-shadow:0 10px 30px rgba(0,0,0,.25);max-height:85vh;overflow:auto}
 background:#1c2733;color:#fff;padding:12px 28px;border-radius:999px;font-size:17px;font-weight:700;
 box-shadow:0 8px 24px rgba(0,0,0,.3)}
 .toast.show{display:block}
+.auth-switch{text-align:center;margin:14px 0 2px}
+.auth-switch a{color:#0f766e;text-decoration:underline;cursor:pointer;font-weight:700}
 """
 
 PAGE = """<!doctype html><html lang="zh-Hant"><head><meta charset="utf-8">
@@ -100,8 +102,9 @@ function closeAuth(){{var m=document.getElementById('auth-modal'); if(m) m.class
 function switchAuth(tab){{
   document.getElementById('auth-login').style.display = tab==='login' ? '' : 'none';
   document.getElementById('auth-register').style.display = tab==='register' ? '' : 'none';
-  document.getElementById('tab-login').classList.toggle('active', tab==='login');
-  document.getElementById('tab-register').classList.toggle('active', tab==='register');
+  var tl=document.getElementById('tab-login'), tr=document.getElementById('tab-register');
+  if(tl) tl.classList.toggle('active', tab==='login');
+  if(tr) tr.classList.toggle('active', tab==='register');
 }}
 if(location.hash==='#account') openAuth('login');
 function showToast(text){{
@@ -140,13 +143,14 @@ def hours_select(value="4"):  # 打幾小時：整數下拉選單 1–12
 
 def render(results="", form=None, message="", prefill=None, user=None):
     form = form or {}
+    now_tw = datetime.now(timezone(timedelta(hours=8)))  # 預設為進入網站當下時間（台灣）
     values = {
         "location": html.escape(form.get("location", ""), quote=True),
         "lat": html.escape(form.get("lat", ""), quote=True),
         "lng": html.escape(form.get("lng", ""), quote=True),
         "locmsg": "已取得目前定位，查詢時會優先使用" if form.get("lat") else "",
-        "day": form.get("date") or (date.today() + timedelta(days=1)).isoformat(),
-        "start_select": time_select(form.get("start", "19:00")),
+        "day": form.get("date") or now_tw.date().isoformat(),
+        "start_select": time_select(form.get("start") or now_tw.strftime("%H:%M")),
         "hours_select": hours_select(form.get("hours", "4")),
         "results": results, "STYLE": STYLE,
         "account": account_section(user, prefill),
@@ -363,12 +367,10 @@ def account_section(user, prefill=None):  # 右上角登入/註冊按鈕＋彈�
 <button type="button" class="close-x" onclick="closeAuth()" aria-label="關閉">✕</button>
 <h2>會員</h2>
 <p class="muted">查詢包廂不用登入；發起或加入招募需要帳號。</p>
-<div class="tabs">
-<button type="button" id="tab-login" onclick="switchAuth('login')">登入</button>
-<button type="button" id="tab-register" onclick="switchAuth('register')">註冊</button></div>
 <form method="post" action="/login" id="auth-login">{next_field}
 <label>帳號</label><input name="account" maxlength="20" required autocomplete="username">
 <label>密碼</label><input type="password" name="password" required autocomplete="current-password">
+<p class="auth-switch"><a onclick="switchAuth('register')">沒有帳號嗎？請註冊</a></p>
 <button type="submit">登入</button></form>
 <form method="post" action="/register" id="auth-register" style="display:none">{next_field}
 <label>暱稱</label><input name="nickname" maxlength="20" required placeholder="例如：小明">
@@ -376,6 +378,7 @@ def account_section(user, prefill=None):  # 右上角登入/註冊按鈕＋彈�
 placeholder="3–20 個英文字母、數字或底線">
 <label>密碼</label><input type="password" name="password" required autocomplete="new-password"
 placeholder="至少 6 個字元">
+<p class="auth-switch"><a onclick="switchAuth('login')">已有帳號嗎？請登入</a></p>
 <button type="submit">註冊並登入</button></form>
 </div></div>"""
 
