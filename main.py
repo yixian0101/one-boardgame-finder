@@ -77,6 +77,19 @@ def geocode(address, precise=False):  # 地址/地標 -> (lat, lng)，有 Key �
             r = resp.json()
             if r:
                 return float(r[0]["lat"]), float(r[0]["lon"])
+        # Nominatim 在雲端 IP 可能被擋，備援 Photon / ArcGIS（免費免 Key）
+        for query in dict.fromkeys([plain, address]):
+            r = httpx.get("https://photon.komoot.io/api/", headers=UA, timeout=20,
+                          params={"q": query, "limit": 1}).json()
+            feats = r.get("features") or []
+            if feats:
+                lng, lat = feats[0]["geometry"]["coordinates"]; return lat, lng
+            r = httpx.get("https://geocode.arcgis.com/arcgis/rest/services/World/GeocodeServer/findAddressCandidates",
+                          headers=UA, timeout=20, params={"f": "json", "SingleLine": query,
+                          "maxLocations": 1, "sourceCountry": "TWN"}).json()
+            cand = r.get("candidates") or []
+            if cand:
+                loc = cand[0]["location"]; return loc["y"], loc["x"]
     except (httpx.HTTPError, ValueError, KeyError, IndexError) as e:
         print(f"  定位請求失敗：{e}", file=sys.stderr)
     return None
