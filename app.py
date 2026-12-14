@@ -28,6 +28,8 @@ box-shadow:0 1px 6px rgba(0,0,0,.08)}
 label{display:block;margin:12px 0 4px;font-weight:600}
 input,select,textarea{width:100%;box-sizing:border-box;padding:10px;border:1px solid #cbd5e1;border-radius:8px;font-size:16px}
 .row{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.time24{display:grid;grid-template-columns:1fr auto 1fr;gap:6px;align-items:center}
+.time24 span{font-weight:700}
 button{width:100%;margin-top:16px;padding:12px;border:0;border-radius:10px;background:#0f766e;
 color:#fff;font-size:17px;font-weight:700;cursor:pointer}
 button.ghost{background:#e2e8f0;color:#1c2733}
@@ -70,7 +72,7 @@ PAGE = """<!doctype html><html lang="zh-Hant"><head><meta charset="utf-8">
 <div class="row"><div><label>日期</label><input type="date" name="date" value="{day}" required></div>
 <div><label>顯示幾家最近分店</label>
 <select name="top"><option>3</option><option selected>5</option><option>8</option></select></div></div>
-<div class="row"><div><label>開始</label><input type="time" name="start" value="{start}" required></div>
+<div class="row"><div><label>開始（24 小時制）</label>{start_select}</div>
 <div><label>打幾小時</label><input type="number" name="hours" value="{hours}" min="1" max="12" step="0.5" required></div></div>
 <button type="submit">查詢空位</button>
 </form>
@@ -100,6 +102,20 @@ if(location.hash==='#account') openAuth('login');
 </script></main></body></html>"""
 
 
+def time_select(value="19:00"):  # 24 小時制開始時間：時 00–23、分 00/10/…/50
+    try:
+        hh, mm = (int(x) for x in str(value).split(":")[:2])
+    except ValueError:
+        hh, mm = 19, 0
+    hours = "".join(f'<option value="{h:02d}"{" selected" if h == hh else ""}>{h:02d}</option>'
+                    for h in range(24))
+    minutes = sorted({0, 10, 20, 30, 40, 50, mm})
+    mins = "".join(f'<option value="{m:02d}"{" selected" if m == mm else ""}>{m:02d}</option>'
+                   for m in minutes)
+    return (f'<div class="time24"><select name="start_hour" aria-label="開始時">{hours}</select>'
+            f'<span>:</span><select name="start_minute" aria-label="開始分">{mins}</select></div>')
+
+
 def render(results="", form=None, message="", prefill=None, user=None):
     form = form or {}
     values = {
@@ -108,7 +124,8 @@ def render(results="", form=None, message="", prefill=None, user=None):
         "lng": html.escape(form.get("lng", ""), quote=True),
         "locmsg": "已取得目前定位，查詢時會優先使用" if form.get("lat") else "",
         "day": form.get("date") or (date.today() + timedelta(days=1)).isoformat(),
-        "start": form.get("start", "19:00"), "hours": form.get("hours", "4"),
+        "start_select": time_select(form.get("start", "19:00")),
+        "hours": form.get("hours", "4"),
         "results": results, "STYLE": STYLE,
         "account": account_section(user, prefill),
         "recruit": recruit_section(message, prefill, user),
@@ -458,7 +475,7 @@ def recruit_section(message="", prefill=None, user=None):
 <label>地點（分店或地點）</label><input name="store" maxlength="40" required value="{store_value}" placeholder="例如：IN FUN新竹店">
 <div class="row"><div><label>日期</label><input type="date" name="date" value="{day_value}" required></div>
 <div><label>還缺幾人</label><input type="number" name="need" value="1" min="1" max="20" required></div></div>
-<div class="row"><div><label>開始</label><input type="time" name="start" value="{start_value}" required></div>
+<div class="row"><div><label>開始（24 小時制）</label>{time_select(start_value)}</div>
 <div><label>打幾小時</label><input type="number" name="hours" value="{hours_value}" min="1" max="12" step="0.5" required></div></div>
 <label>備註（選填）</label><textarea name="note" maxlength="200" rows="2"
 placeholder="例如：新手友善、費用平分、請自備飲料"></textarea>
@@ -615,6 +632,12 @@ class Handler(BaseHTTPRequestHandler):
         length = int(self.headers.get("Content-Length", 0))
         raw = parse_qs(self.rfile.read(length).decode("utf-8"))
         form = {k: v[0].strip() for k, v in raw.items()}
+        if form.get("start_hour") is not None:  # 24 小時制下拉選單組回 HH:MM
+            try:
+                form["start"] = (f"{max(0, min(23, int(form['start_hour']))):02d}:"
+                                 f"{max(0, min(59, int(form.get('start_minute', 0)))):02d}")
+            except ValueError:
+                form["start"] = "19:00"
         path = urlparse(self.path).path
         user = user_from_cookie(self.headers.get("Cookie"))
         try:
