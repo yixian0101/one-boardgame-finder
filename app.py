@@ -74,8 +74,6 @@ PAGE = """<!doctype html><html lang="zh-Hant"><head><meta charset="utf-8">
 <div class="toast" id="toast"></div>
 <header><h1><img src="/favicon.png" alt="" width="40" height="40"
 style="border-radius:10px;vertical-align:-9px;margin-right:8px">ONE桌遊智慧定位與場地預約自動查詢</h1>{account}</header>
-<p class="muted">輸入位置與想預約的日期時段，自動找最近分店並查包廂空位。只查詢，不訂位。</p>
-<p><a href="#recruit"><b>約人招募在下方：發起或加入一團 ↓</b></a></p>
 <form method="get" action="/">
 <label>你的位置（地址或地標）</label>
 <input name="location" value="{location}" placeholder="例如：新竹火車站">
@@ -500,7 +498,6 @@ def recruit_section(message="", prefill=None, user=None):
                        '<form method="post" action="/recruit" style="display:none">')
     return f"""
 <section id="recruit"><h1>約人招募</h1>
-<p class="muted">在這裡發起招募（例如麻將三缺一），別人看到就能按加入。查詢結果的店家旁也有「在此店招募」按鈕。</p>
 {message}{hint}
 {my_groups}
 {create_form}
@@ -639,27 +636,37 @@ class Handler(BaseHTTPRequestHandler):
         self.send_response(200)
         self.send_header("Content-Type", "text/html; charset=utf-8")
         self.send_header("Content-Length", str(len(data)))
-        if cookie is not None:
-            self.send_header("Set-Cookie", cookie)
+        for c in ([cookie] if isinstance(cookie, str) else cookie or []):
+            self.send_header("Set-Cookie", c)
         self.end_headers()
         self.wfile.write(data)
 
     def send_redirect(self, location, cookie=None):
         self.send_response(303)
         self.send_header("Location", location)
-        if cookie is not None:
-            self.send_header("Set-Cookie", cookie)
+        for c in ([cookie] if isinstance(cookie, str) else cookie or []):
+            self.send_header("Set-Cookie", c)
         self.send_header("Content-Length", "0")
         self.end_headers()
 
+    def flash_cookie(self, text, kind="ok"):
+        secure = "; Secure" if self.headers.get("X-Forwarded-Proto") == "https" else ""
+        return (f"flash={kind}|{quote(text)}; Path=/; HttpOnly; SameSite=Lax; "
+                f"Max-Age=60{secure}")
+
+    def redirect_flash(self, text, kind="ok", loc="/#recruit", cookie=None):
+        cookies = [self.flash_cookie(text, kind)]
+        if cookie:
+            cookies.append(cookie)
+        return self.send_redirect(loc, cookie=cookies)
+
     def redirect_msg(self, page_html, cookie=None):
-        # POST 後轉址到 GET 頁面，重新整理不會重送表單（PRG）
+        # POST 後轉址到 GET 頁面，重新整理不會重送表單（PRG）；訊息放一次性 cookie，不進網址
         import re as _re
         m = _re.search(r'<p class="(ok|unknown)">(.*?)</p>', page_html, _re.S)
         text = _re.sub(r'<[^>]+>', '', m.group(2)).strip() if m else "完成"
         kind = m.group(1) if m else "ok"
-        loc = f"/?msg={quote(text)}&kind={kind}#recruit"
-        return self.send_redirect(loc, cookie=cookie)
+        return self.redirect_flash(text, kind, cookie=cookie)
 
     def session_cookie(self, token):
         secure = "; Secure" if self.headers.get("X-Forwarded-Proto") == "https" else ""
@@ -686,11 +693,16 @@ class Handler(BaseHTTPRequestHandler):
             return self.send_html(book_page(query))
         prefill = {k: query[k] for k in ("store", "date", "start", "hours") if query.get(k)}
         user = user_from_cookie(self.headers.get("Cookie"))
-        message = ""
-        if query.get("msg"):
-            kind = "ok" if query.get("kind") == "ok" else "unknown"
-            message = (f'<div class="card"><p class="{kind}">'
-                       f'{html.escape(query["msg"][:120])}</p></div>')
+        message, clear_flash = "", None
+        for part in (self.headers.get("Cookie") or "").split(";"):
+            if part.strip().startswith("flash="):
+                from urllib.parse import unquote as _uq
+                raw = _uq(part.strip()[6:])
+                kind, _, text = raw.partition("|")
+                kind = "ok" if kind == "ok" else "unknown"
+                message = (f'<div class="card"><p class="{kind}">'
+                           f'{html.escape(text[:120])}</p></div>')
+                clear_flash = "flash=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0"
         if query.get("location") or (query.get("lat") and query.get("lng")):
             form = dict(query)
             if form.get("start_hour") is not None:
@@ -703,8 +715,8 @@ class Handler(BaseHTTPRequestHandler):
                 results = search(form, user)
             except Exception as e:
                 results = f'<div class="card"><p class="unknown">查詢失敗：{html.escape(str(e))}</p></div>'
-            return self.send_html(render(results, form, message=message, user=user))
-        self.send_html(render(message=message, prefill=prefill or None, user=user))
+            return self.send_html(render(results, form, message=message, user=user), cookie=clear_flash)
+        self.send_html(render(message=message, prefill=prefill or None, user=user), cookie=clear_flash)
 
     def do_POST(self):
         length = int(self.headers.get("Content-Length", 0))
@@ -723,16 +735,16 @@ class Handler(BaseHTTPRequestHandler):
                 user, token, err = (register_user(form) if path == "/register"
                                     else login_user(form))
                 if err:
-                    return self.send_redirect(f"/?msg={quote(err)}&kind=unknown&login=1")
+                    return self.redirect_flash(err, "unknown", "/?login=1")
                 nxt = form.get("next", "")
                 if nxt.startswith("/") and not nxt.startswith("//"):
                     return self.send_redirect(nxt, cookie=self.session_cookie(token))
-                return self.send_redirect(
-                    f"/?msg={quote('歡迎，' + user['nickname'] + '！已登入，可以發起或加入招募了。')}&kind=ok#recruit",
-                    cookie=self.session_cookie(token))
+                return self.redirect_flash(
+                    '歡迎，' + user['nickname'] + '！已登入，可以發起或加入招募了。',
+                    "ok", "/#recruit", cookie=self.session_cookie(token))
             if path == "/logout":
                 logout_user(self.headers.get("Cookie"))
-                return self.send_redirect(f"/?msg={quote('已登出。')}&kind=ok",
+                return self.redirect_flash('已登出。', "ok", "/",
                                           cookie=self.session_cookie(None))
             if path == "/recruit":
                 return self.redirect_msg(create_recruit(form, user))
