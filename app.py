@@ -82,9 +82,7 @@ style="border-radius:10px;vertical-align:-9px;margin-right:8px">ONE桌遊智慧�
 <input type="hidden" name="lat" id="lat" value="{lat}">
 <input type="hidden" name="lng" id="lng" value="{lng}">
 <p class="muted" id="locmsg">{locmsg}</p>
-<div class="row"><div><label>日期</label><input type="date" name="date" value="{day}" required></div>
-<div><label>顯示幾家最近分店</label>
-<select name="top"><option>3</option><option selected>5</option><option>8</option></select></div></div>
+<label>日期</label><input type="date" name="date" value="{day}" required>
 <div class="row"><div><label>開始（24 小時制）</label>{start_select}</div>
 <div><label>打幾小時</label>{hours_select}</div></div>
 <button type="submit">查詢空位</button>
@@ -179,7 +177,7 @@ def search(form, user=None):
         return '<div class="card"><p class="unknown">請輸入位置，或按「用目前定位」。</p></div>'
     if not origin:
         return '<div class="card"><p class="unknown">定位失敗，請給完整地址或地標。</p></div>'
-    top = max(1, min(8, int(form.get("top", 5))))
+    top = 5  # 固定顯示最近 5 家
     cand = [dict(s) for s in stores if not s["preparing"] and s["lat"] is not None]
     for s in cand:
         s["straight_km"] = core.haversine(origin[0], origin[1], s["lat"], s["lng"])
@@ -508,7 +506,7 @@ def recruit_section(message="", prefill=None, user=None):
 <label>招募標題</label><input name="title" maxlength="40" required placeholder="例如：麻將三缺一">
 <label>地點（分店或地點）</label><input name="store" maxlength="40" required value="{store_value}" placeholder="例如：IN FUN新竹店">
 <div class="row"><div><label>日期</label><input type="date" name="date" value="{day_value}" required></div>
-<div><label>還缺幾人</label><input type="number" name="need" value="1" min="1" max="20" required></div></div>
+<div><label>還缺幾人</label><select name="need"><option value="1" selected>1 人</option><option value="2">2 人</option><option value="3">3 人</option></select></div></div>
 <div class="row"><div><label>開始（24 小時制）</label>{time_select(start_value)}</div>
 <div><label>打幾小時</label>{hours_select(hours_value)}</div></div>
 <label>備註（選填）</label><textarea name="note" maxlength="200" rows="2"
@@ -536,7 +534,7 @@ def create_recruit(form, user=None):
     day = date.fromisoformat(form["date"])
     if day < date.today():
         return recruit_page('<div class="card"><p class="unknown">日期不能是過去。</p></div>', user)
-    need = max(1, min(20, int(form.get("need", 1))))
+    need = max(1, min(3, int(form.get("need", 1))))
     hours = max(1, min(12, round(float(form.get("hours", 4)))))
     start_dt = datetime.combine(day, datetime.strptime(form.get("start", "19:00"), "%H:%M").time())
     end_text = (start_dt + timedelta(hours=hours)).strftime("%H:%M")
