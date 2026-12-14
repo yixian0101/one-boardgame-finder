@@ -110,7 +110,7 @@ def render(results="", form=None, message="", prefill=None, user=None):
         "day": form.get("date") or (date.today() + timedelta(days=1)).isoformat(),
         "start": form.get("start", "19:00"), "hours": form.get("hours", "4"),
         "results": results, "STYLE": STYLE,
-        "account": account_section(user),
+        "account": account_section(user, prefill),
         "recruit": recruit_section(message, prefill, user),
     }
     return PAGE.format(**values)
@@ -301,13 +301,20 @@ def logout_user(cookie_header):
         save_users(data)
 
 
-def account_section(user):  # 右上角登入/註冊按鈕＋彈出視窗
+def account_section(user, prefill=None):  # 右上角登入/註冊按鈕＋彈出視窗
     if user:
         return f"""
 <div class="authbar"><span class="who">👋 {html.escape(user['nickname'])}</span>
 <form method="post" action="/logout" style="box-shadow:none;padding:0;margin:0">
 <button type="submit" class="ghost">登出</button></form></div>"""
-    return """
+    next_field = ""
+    if prefill and prefill.get("store"):
+        nxt = ("/?store=" + quote(prefill["store"])
+               + "&date=" + quote(prefill.get("date", ""))
+               + "&start=" + quote(prefill.get("start", "19:00"))
+               + "&hours=" + quote(str(prefill.get("hours", "4"))) + "#recruit")
+        next_field = f'<input type="hidden" name="next" value="{html.escape(nxt, quote=True)}">'
+    return f"""
 <div class="authbar">
 <button type="button" class="ghost" onclick="openAuth('login')">登入</button>
 <button type="button" onclick="openAuth('register')">註冊</button></div>
@@ -319,11 +326,11 @@ def account_section(user):  # 右上角登入/註冊按鈕＋彈出視窗
 <div class="tabs">
 <button type="button" id="tab-login" onclick="switchAuth('login')">登入</button>
 <button type="button" id="tab-register" onclick="switchAuth('register')">註冊</button></div>
-<form method="post" action="/login" id="auth-login">
+<form method="post" action="/login" id="auth-login">{next_field}
 <label>帳號</label><input name="account" maxlength="20" required autocomplete="username">
 <label>密碼</label><input type="password" name="password" required autocomplete="current-password">
 <button type="submit">登入</button></form>
-<form method="post" action="/register" id="auth-register" style="display:none">
+<form method="post" action="/register" id="auth-register" style="display:none">{next_field}
 <label>暱稱</label><input name="nickname" maxlength="20" required placeholder="例如：小明">
 <label>帳號</label><input name="account" maxlength="20" required autocomplete="username"
 placeholder="3–20 個英文字母、數字或底線">
@@ -581,6 +588,14 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(data)
 
+    def send_redirect(self, location, cookie=None):
+        self.send_response(303)
+        self.send_header("Location", location)
+        if cookie is not None:
+            self.send_header("Set-Cookie", cookie)
+        self.send_header("Content-Length", "0")
+        self.end_headers()
+
     def session_cookie(self, token):
         secure = "; Secure" if self.headers.get("X-Forwarded-Proto") == "https" else ""
         if token:
@@ -609,6 +624,9 @@ class Handler(BaseHTTPRequestHandler):
                 if err:
                     msg = f'<div class="card"><p class="unknown">{html.escape(err)}</p></div>'
                     return self.send_html(render(message=msg))
+                nxt = form.get("next", "")
+                if nxt.startswith("/") and not nxt.startswith("//"):
+                    return self.send_redirect(nxt, cookie=self.session_cookie(token))
                 msg = (f'<div class="card"><p class="ok">歡迎，{html.escape(user["nickname"])}！'
                        '已登入，可以發起或加入招募了。</p></div>')
                 return self.send_html(render(message=msg, user=user),
