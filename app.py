@@ -217,10 +217,10 @@ def search(form, user=None):
                        + f"&start={quote(form.get('start', '19:00'))}&hours={hrs:g}")
                 book = f' <a class="btn" href="{url}" target="_blank" rel="noopener">直接訂購</a>'
             return (f"<li>{html.escape(name)}："
-                    + ('<span class="ok">✓ 可預約</span>' if ok else
-                       '<span class="no">✗ 已被預約</span>' if ok is False else
-                       '<span class="unknown">？ 待確認</span>')
-                    + (f"（已預約：{html.escape(', '.join(booked))}）" if booked else "")
+                    + ('<span class="ok">✓</span>' if ok else
+                       '<span class="no">✗</span>' if ok is False else
+                       '<span class="unknown">？</span>')
+                    + (f"（{html.escape(', '.join(booked))}）" if booked else "")
                     + book + "</li>")
         items = "".join(room_li(name, v) for name, v in rooms.items())
         nav = f"https://maps.google.com/?q={s['lat']:.6f},{s['lng']:.6f}"
