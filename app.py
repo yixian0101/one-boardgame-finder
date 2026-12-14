@@ -49,14 +49,10 @@ PAGE = """<!doctype html><html lang="zh-Hant"><head><meta charset="utf-8">
 <input type="hidden" name="lng" id="lng" value="{lng}">
 <p class="muted" id="locmsg">{locmsg}</p>
 <div class="row"><div><label>日期</label><input type="date" name="date" value="{day}" required></div>
-<div><label>交通方式</label><select name="mode">
-<option value="driving"{sel_driving}>開車</option><option value="walking"{sel_walking}>走路</option>
-<option value="bicycling"{sel_bicycling}>騎車</option><option value="transit"{sel_transit}>大眾運輸</option>
-</select></div></div>
+<div><label>顯示幾家最近分店</label>
+<select name="top"><option>3</option><option selected>5</option><option>8</option></select></div></div>
 <div class="row"><div><label>開始</label><input type="time" name="start" value="{start}" required></div>
-<div><label>結束</label><input type="time" name="end" value="{end}" required></div></div>
-<label>顯示幾家最近分店</label>
-<select name="top"><option>3</option><option selected>5</option><option>8</option></select>
+<div><label>打幾小時</label><input type="number" name="hours" value="{hours}" min="1" max="12" step="0.5" required></div></div>
 <button type="submit">查詢空位</button>
 </form>
 {results}
@@ -75,25 +71,24 @@ function locate(){{
 
 def render(results="", form=None, message="", prefill=None):
     form = form or {}
-    mode = form.get("mode", "driving")
     values = {
         "location": html.escape(form.get("location", ""), quote=True),
         "lat": html.escape(form.get("lat", ""), quote=True),
         "lng": html.escape(form.get("lng", ""), quote=True),
         "locmsg": "已取得目前定位，查詢時會優先使用" if form.get("lat") else "",
         "day": form.get("date") or (date.today() + timedelta(days=1)).isoformat(),
-        "start": form.get("start", "19:00"), "end": form.get("end", "23:00"),
+        "start": form.get("start", "19:00"), "hours": form.get("hours", "4"),
         "results": results, "STYLE": STYLE,
         "recruit": recruit_section(message, prefill),
     }
-    for name in ("driving", "walking", "bicycling", "transit"):
-        values["sel_" + name] = " selected" if mode == name else ""
     return PAGE.format(**values)
 
 
 def search(form):
     day = date.fromisoformat(form["date"])
-    want = core.interval(day, form["start"], form["end"])
+    hours = max(0.5, min(12, float(form.get("hours", 4))))
+    start_dt = datetime.combine(day, datetime.strptime(form["start"], "%H:%M").time())
+    want = (start_dt, start_dt + timedelta(hours=hours))
     stores = core.load_stores() or core.update_stores()
     if form.get("lat") and form.get("lng"):
         origin = (float(form["lat"]), float(form["lng"]))
@@ -108,7 +103,7 @@ def search(form):
     for s in cand:
         s["straight_km"] = core.haversine(origin[0], origin[1], s["lat"], s["lng"])
     cand = sorted(cand, key=lambda s: s["straight_km"])[: max(top, 8)]
-    used_routes = core.fill_routes(origin, cand, form.get("mode", "driving"))
+    used_routes = core.fill_routes(origin, cand, "driving")
     cards = []
     if not used_routes:
         cards.append('<p class="muted">未設定 Google Maps API Key，距離為直線距離。</p>')
