@@ -121,13 +121,20 @@ def search(form):
                   '<span class="ok">✓ 有可預約包廂</span>' if any(states) else
                   '<span class="no">✗ 該時段皆已被預約</span>' if states else
                   '<span class="unknown">？ 無法判讀，請人工確認</span>')
-        items = "".join(
-            f"<li>{html.escape(name)}："
-            + ('<span class="ok">✓ 可預約</span>' if ok else
-               '<span class="no">✗ 已被預約</span>' if ok is False else
-               '<span class="unknown">？ 待確認</span>')
-            + (f"（已預約：{html.escape(', '.join(booked))}）" if booked else "") + "</li>"
-            for name, (ok, booked) in rooms.items())
+        def room_li(name, v):
+            ok, booked = v[0], v[1]
+            room_id = v[2] if len(v) > 2 else None
+            book = ""
+            if ok and room_id:  # 可預約包廂直連官網訂購頁（帶日期；開始/時長需在官網選）
+                url = core.BOOK.format(room=room_id, store=s["id"], date=day.isoformat())
+                book = f' <a class="btn" href="{url}" target="_blank" rel="noopener">直接訂購</a>'
+            return (f"<li>{html.escape(name)}："
+                    + ('<span class="ok">✓ 可預約</span>' if ok else
+                       '<span class="no">✗ 已被預約</span>' if ok is False else
+                       '<span class="unknown">？ 待確認</span>')
+                    + (f"（已預約：{html.escape(', '.join(booked))}）" if booked else "")
+                    + book + "</li>")
+        items = "".join(room_li(name, v) for name, v in rooms.items())
         nav = f"https://maps.google.com/?q={s['lat']:.6f},{s['lng']:.6f}"
         here = recruits_for_store(s["name"])  # 這家店目前有人招募嗎
         badge = ""
@@ -139,9 +146,13 @@ def search(form):
         recruit_link = (f"/?store={quote(s['name'])}&date={day.isoformat()}"
                         f"&start={form.get('start', '19:00')}&hours={hours:g}#recruit")
         cards.append(
-            f'<div class="card"><h2>{html.escape(s["name"])}</h2>{badge}<p>{dist}<br>'
-            f'{html.escape(s["address"])}<br>{status}</p><ul>{items}</ul>'
-            f'<p><a href="{nav}" target="_blank" rel="noopener">導航</a>　'
+            (f'<div class="card"><h2>{html.escape(s["name"])}</h2>{badge}<p>{dist}<br>'
+            f'{html.escape(s["address"])}<br>{status}</p><ul>{items}</ul>')
+            + (f'<p class="muted">訂購提示：點「直接訂購」進官網訂購頁（日期已帶入），'
+             f'開始時間選 {form.get("start", "19:00")}、時長選 {hours:g} 小時即可結帳付款；'
+             f'未登入會員的話，<a href="{core.LOGIN}" target="_blank" rel="noopener">先點此登入</a>'
+             f'再回來點直接訂購。</p>' if any(states) else "")
+            + f'<p><a href="{nav}" target="_blank" rel="noopener">導航</a>　'
             f'<a href="{core.DETAIL.format(id=s["id"])}" target="_blank" rel="noopener">預約頁</a>　'
             f'<a class="btn" href="{recruit_link}">在此店招募</a></p></div>')
     return "".join(cards)

@@ -11,6 +11,8 @@ from bs4 import BeautifulSoup  # BeautifulSoup：解析官方詳情頁 HTML 備�
 ROOT = Path(__file__).resolve().parent
 BASE, LOGIN = "https://one.onegame.tw/#/", "https://one.onegame.tw/#/pages/login/index"
 DETAIL = "https://one.onegame.tw/#/pages/shopDetails/index?id={id}"
+BOOK = "https://one.onegame.tw/#/pages/shopDetails/bookNow?id={room}&store_id={store}&date={date}"  # 官網訂購頁（日期可帶入，開始/時長官網不支援參數預填）
+LOGIN = "https://one.onegame.tw/#/pages/login/index"
 API = "https://www.onegame.tw/api/index/"  # 實測公開 API：storesList / getRoom
 TW = timezone(timedelta(hours=8))
 CACHE, AUTH, API_DUMP = ROOT / "stores.json", ROOT / "auth_state.json", ROOT / "api_dump.jsonl"
@@ -213,7 +215,7 @@ def check_store_api(store, day, want):  # 直接打 getRoom API 查指定日期�
                 booked.append(f"{bs:%m-%d %H:%M}-{be:%H:%M}")
                 conflict = conflict or (want[0] < be and bs < want[1])
             price = f"（${to_float(room.get('price')):.0f}/小時）" if to_float(room.get("price")) else ""
-            rooms[room["name"] + price] = (not conflict, booked)
+            rooms[room["name"] + price] = (not conflict, booked, room.get("id"))  # id 供訂購頁直連
         if not batch or len(rooms) >= (data.get("room_total") or 0):
             break
         page += 1
@@ -437,7 +439,7 @@ def report(results, day, start, end, used_routes):
                 else "？ 無法判讀，請人工確認"
             )
         )
-        for name, (ok, booked) in rooms.items():
+        for name, (ok, booked, *_) in rooms.items():
             mark = "✓ 可預約" if ok else "✗ 已被預約" if ok is False else "？ 待確認"
             print(f"     - {name}：{mark}" + (f"（已預約：{', '.join(booked)}）" if booked else ""))
         nav = (f"https://maps.google.com/?q={s['lat']:.6f},{s['lng']:.6f}" if s.get("lat")
@@ -489,7 +491,7 @@ def search(a):
         CACHE.write_text(json.dumps(stores, ensure_ascii=False, indent=2), encoding="utf-8")
     if a.output:
         payload = [{"store": s, "error": err,
-                    "rooms": {name: ok for name, (ok, _) in rooms.items()}}
+                    "rooms": {name: ok for name, (ok, *_) in rooms.items()}}
                    for s, rooms, err in results]
         Path(a.output).write_text(
             json.dumps(payload, ensure_ascii=False, indent=2), encoding="utf-8"
