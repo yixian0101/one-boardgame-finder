@@ -4,6 +4,8 @@
 部署到 Render 等平台時，平台會用環境變數 PORT 指定埠號。
 Google Maps API Key 放在平台的環境變數 GOOGLE_MAPS_API_KEY，不要寫進程式碼。
 """
+import hashlib
+import hmac
 import html
 import json
 import os
@@ -12,6 +14,7 @@ import threading
 import time
 from datetime import date, datetime, timedelta
 from pathlib import Path
+from http.cookies import SimpleCookie
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, quote, urlparse
 
@@ -40,6 +43,7 @@ PAGE = """<!doctype html><html lang="zh-Hant"><head><meta charset="utf-8">
 <style>{STYLE}</style></head><body><main>
 <h1>ONE桌遊智慧定位與場地預約自動查詢</h1>
 <p class="muted">輸入位置與想預約的日期時段，自動找最近分店並查包廂空位。只查詢，不訂位。</p>
+{account}
 <p><a href="#recruit"><b>約人招募在下方：發起或加入一團 ↓</b></a></p>
 <form method="post" action="/search">
 <label>你的位置（地址或地標）</label>
@@ -69,7 +73,7 @@ function locate(){{
 </script></main></body></html>"""
 
 
-def render(results="", form=None, message="", prefill=None):
+def render(results="", form=None, message="", prefill=None, user=None):
     form = form or {}
     values = {
         "location": html.escape(form.get("location", ""), quote=True),
@@ -79,7 +83,8 @@ def render(results="", form=None, message="", prefill=None):
         "day": form.get("date") or (date.today() + timedelta(days=1)).isoformat(),
         "start": form.get("start", "19:00"), "hours": form.get("hours", "4"),
         "results": results, "STYLE": STYLE,
-        "recruit": recruit_section(message, prefill),
+        "account": account_section(user),
+        "recruit": recruit_section(message, prefill, user),
     }
     return PAGE.format(**values)
 
@@ -161,12 +166,147 @@ def search(form):
     return "".join(cards)
 
 
+
+# ---------- 帳號（暱稱＋帳號＋密碼） ----------
+# 帳號存在 users.json（可用環境變數 USER_DB 改路徑）；密碼只存加鹽雜湊，不存明碼。
+# 注意：Render 免費方案檔案系統是暫時的，重新部署後帳號可能消失，正式使用建議改接資料庫。
+USER_DB = Path(os.getenv("USER_DB", Path(__file__).with_name("users.json")))
+_lock = threading.Lock()
+SESSION_DAYS = 30
+
+
+def load_users():
+    try:
+        data = json.loads(USER_DB.read_text(encoding="utf-8"))
+        return {"users": data.get("users", {}), "sessions": data.get("sessions", {})}
+    except (OSError, ValueError):
+        return {"users": {}, "sessions": {}}
+
+
+def save_users(data):
+    USER_DB.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
+
+
+def _hash_pw(password, salt):
+    return hashlib.pbkdf2_hmac("sha256", password.encode(), bytes.fromhex(salt), 200_000).hex()
+
+
+def _new_session(data, account):
+    token = secrets.token_urlsafe(32)
+    key = hashlib.sha256(token.encode()).hexdigest()
+    data["sessions"][key] = {"account": account,
+                             "expires": (datetime.now() + timedelta(days=SESSION_DAYS)).isoformat()}
+    return token
+
+
+def register_user(form):
+    nickname = form.get("nickname", "")[:20]
+    account = form.get("account", "").strip().lower()
+    password = form.get("password", "")
+    if not nickname:
+        return None, None, "請填暱稱。"
+    if not (3 <= len(account) <= 20 and all(c.isalnum() or c == "_" for c in account)):
+        return None, None, "帳號需 3–20 個英文字母、數字或底線。"
+    if len(password) < 6:
+        return None, None, "密碼至少 6 個字元。"
+    with _lock:
+        data = load_users()
+        if account in data["users"]:
+            return None, None, "這個帳號已被註冊，換一個試試。"
+        salt = secrets.token_hex(16)
+        data["users"][account] = {"nickname": nickname, "salt": salt,
+                                  "hash": _hash_pw(password, salt),
+                                  "created": datetime.now().isoformat(timespec="seconds")}
+        token = _new_session(data, account)
+        save_users(data)
+    return {"account": account, "nickname": nickname}, token, ""
+
+
+def login_user(form):
+    account = form.get("account", "").strip().lower()
+    password = form.get("password", "")
+    with _lock:
+        data = load_users()
+        rec = data["users"].get(account)
+        if not rec or not hmac.compare_digest(rec["hash"], _hash_pw(password, rec["salt"])):
+            return None, None, "帳號或密碼不正確。"
+        token = _new_session(data, account)
+        save_users(data)
+    return {"account": account, "nickname": rec["nickname"]}, token, ""
+
+
+def user_from_cookie(cookie_header):
+    if not cookie_header:
+        return None
+    cookie = SimpleCookie()
+    try:
+        cookie.load(cookie_header)
+    except Exception:
+        return None
+    morsel = cookie.get("session")
+    if not morsel:
+        return None
+    key = hashlib.sha256(morsel.value.encode()).hexdigest()
+    data = load_users()
+    sess = data["sessions"].get(key)
+    if not sess or sess["expires"] < datetime.now().isoformat():
+        return None
+    rec = data["users"].get(sess["account"])
+    if not rec:
+        return None
+    return {"account": sess["account"], "nickname": rec["nickname"]}
+
+
+def logout_user(cookie_header):
+    if not cookie_header:
+        return
+    cookie = SimpleCookie()
+    try:
+        cookie.load(cookie_header)
+    except Exception:
+        return
+    morsel = cookie.get("session")
+    if not morsel:
+        return
+    key = hashlib.sha256(morsel.value.encode()).hexdigest()
+    with _lock:
+        data = load_users()
+        data["sessions"].pop(key, None)
+        save_users(data)
+
+
+def account_section(user):
+    if user:
+        return f"""
+<section id="account"><div class="card">
+<p>👋 <b>{html.escape(user['nickname'])}</b>（帳號：{html.escape(user['account'])}），已登入。
+<a href="#recruit">看我的招募 ↓</a></p>
+<form method="post" action="/logout" style="box-shadow:none;padding:0;margin:0">
+<button type="submit" class="ghost">登出</button></form></div></section>"""
+    return """
+<section id="account"><div class="card"><h2>會員登入 / 註冊</h2>
+<p class="muted">查詢包廂不用登入；發起或加入招募需要帳號，這樣才看得到自己的團、也不怕暱稱被冒用。</p>
+<div class="row"><div>
+<form method="post" action="/login" style="box-shadow:none;padding:0;margin:0">
+<h3>登入</h3>
+<label>帳號</label><input name="account" maxlength="20" required autocomplete="username">
+<label>密碼</label><input type="password" name="password" required autocomplete="current-password">
+<button type="submit">登入</button></form></div><div>
+<form method="post" action="/register" style="box-shadow:none;padding:0;margin:0">
+<h3>註冊新帳號</h3>
+<label>暱稱</label><input name="nickname" maxlength="20" required placeholder="例如：小明">
+<label>帳號</label><input name="account" maxlength="20" required autocomplete="username"
+placeholder="3–20 個英文字母、數字或底線">
+<label>密碼</label><input type="password" name="password" required autocomplete="new-password"
+placeholder="至少 6 個字元">
+<button type="submit">註冊並登入</button></form></div></div></div></section>"""
+
+
 # ---------- 約人招募 ----------
 # 招募資料存在 recruits.json；部署到雲端時可用環境變數 RECRUIT_DB 改路徑。
 # 注意：Render 免費方案檔案系統是暫時的，重新部署/休眠喚醒後招募可能消失，
 # 正式多人使用建議改接資料庫（見 README）。
 RECRUIT_DB = Path(os.getenv("RECRUIT_DB", Path(__file__).with_name("recruits.json")))
-_lock = threading.Lock()
 
 
 def load_recruits():
@@ -196,7 +336,15 @@ def recruits_for_store(store_name):  # 未過期、未滿團、且地點對得�
     return out
 
 
-def recruit_section(message="", prefill=None):
+def _member_name(m):  # joined 新格式是 dict，舊資料是暱稱字串
+    return m["nickname"] if isinstance(m, dict) else m
+
+
+def _member_account(m):
+    return m.get("account") if isinstance(m, dict) else None
+
+
+def recruit_section(message="", prefill=None, user=None):
     items = [r for r in load_recruits() if r["date"] >= date.today().isoformat()]
     items.sort(key=lambda r: (r["date"], r["start"]))
     cards = []
@@ -205,42 +353,76 @@ def recruit_section(message="", prefill=None):
         full = len(joined) >= need
         status = ('<span class="ok">已滿團</span>' if full
                   else f'<span class="unknown">還缺 {need - len(joined)} 人</span>')
-        members = "、".join(html.escape(n) for n in joined) or "尚無"
-        join_form = "" if full else f"""
+        members = "、".join(html.escape(_member_name(m)) for m in joined) or "尚無"
+        mine = bool(user) and r.get("host_account") == user["account"]
+        joined_me = bool(user) and any(_member_account(m) == user["account"] for m in joined)
+        if mine:
+            join_form = f"""
+<p class="ok">這是你發起的團。</p>
+<form method="post" action="/recruit/cancel">
+<input type="hidden" name="id" value="{r['id']}">
+<button type="submit" class="ghost">取消這一團</button></form>"""
+        elif joined_me:
+            join_form = f"""
+<p class="ok">你已加入這一團。</p>
+<form method="post" action="/recruit/leave">
+<input type="hidden" name="id" value="{r['id']}">
+<button type="submit" class="ghost">退出這一團</button></form>"""
+        elif full:
+            join_form = ""
+        elif user:
+            join_form = f"""
 <form method="post" action="/recruit/join">
 <input type="hidden" name="id" value="{r['id']}">
-<label>你的暱稱</label><input name="name" maxlength="20" required placeholder="例如：小明">
-<button type="submit">加入這一團</button></form>"""
+<button type="submit">以「{html.escape(user['nickname'])}」加入這一團</button></form>"""
+        else:
+            join_form = '<p class="muted"><a href="#account">先登入或註冊</a>，就能加入這一團。</p>'
         cards.append(f"""
 <div class="card"><h2>{html.escape(r['title'])}</h2>
 <p>{html.escape(r['store'])}<br>{r['date']} {r['start']} 開始，打 {('%g' % r['hours']) if r.get('hours') else '?'} 小時（到 {r['end']}）<br>
 主揪：{html.escape(r['host'])}　{status}（{len(joined)}/{need}）<br>
 已加入：{members}</p>
 <p>{html.escape(r['note'])}</p>{join_form}
-<details><summary class="muted">主揪取消招募</summary>
+{"" if mine else f'''<details><summary class="muted">主揪取消招募（舊版管理碼）</summary>
 <form method="post" action="/recruit/cancel">
-<input type="hidden" name="id" value="{r['id']}">
+<input type="hidden" name="id" value="{r["id"]}">
 <label>管理碼</label><input name="token" required>
-<button type="submit" class="ghost">取消這一團</button></form></details></div>""")
+<button type="submit" class="ghost">取消這一團</button></form></details>'''}</div>""")
     pre = prefill or {}
     day_value = pre.get("date") or (date.today() + timedelta(days=1)).isoformat()
     store_value = html.escape(pre.get("store", ""), quote=True)
     start_value = html.escape(pre.get("start", "19:00"), quote=True)
     hours_value = html.escape(str(pre.get("hours", "4")), quote=True)
-    hint = (f'<p class="ok">已幫你填好「{store_value}」與查詢時段，填標題和暱稱就能發起。</p>'
+    hint = (f'<p class="ok">已幫你填好「{store_value}」與查詢時段，填標題就能發起。</p>'
             if store_value else "")
+    if user:
+        my = [r for r in items if r.get("host_account") == user["account"]
+              or any(_member_account(m) == user["account"] for m in r["joined"])]
+        my_groups = ("<h2>我的團</h2>" + "".join(
+            f'<div class="card"><p><b>{html.escape(r["title"])}</b>（'
+            f'{"我發起" if r.get("host_account") == user["account"] else "我加入"}）<br>'
+            f'{html.escape(r["store"])}・{r["date"]} {r["start"]} 開始，打 '
+            f'{("%g" % r["hours"]) if r.get("hours") else "?"} 小時・'
+            f'已加入 {len(r["joined"])}/{r["need"]} 人</p></div>' for r in my)
+            if my else '<h2>我的團</h2><p class="muted">你還沒有發起或加入任何團。</p>')
+        create_form = f'''<form method="post" action="/recruit">'''
+    else:
+        my_groups = ""
+        create_form = ('<div class="card"><p><a href="#account"><b>先登入或註冊</b></a>'
+                       '，就能發起招募；查詢包廂不用登入。</p></div>'
+                       '<form method="post" action="/recruit" style="display:none">')
     return f"""
 <section id="recruit"><h1>約人招募</h1>
 <p class="muted">在這裡發起招募（例如麻將三缺一），別人看到就能按加入。查詢結果的店家旁也有「在此店招募」按鈕。</p>
 {message}{hint}
-<form method="post" action="/recruit">
+{my_groups}
+{create_form}
 <label>招募標題</label><input name="title" maxlength="40" required placeholder="例如：麻將三缺一">
 <label>地點（分店或地點）</label><input name="store" maxlength="40" required value="{store_value}" placeholder="例如：IN FUN新竹店">
 <div class="row"><div><label>日期</label><input type="date" name="date" value="{day_value}" required></div>
 <div><label>還缺幾人</label><input type="number" name="need" value="1" min="1" max="20" required></div></div>
 <div class="row"><div><label>開始</label><input type="time" name="start" value="{start_value}" required></div>
 <div><label>打幾小時</label><input type="number" name="hours" value="{hours_value}" min="1" max="12" step="0.5" required></div></div>
-<label>你的暱稱（主揪）</label><input name="host" maxlength="20" required>
 <label>備註（選填）</label><textarea name="note" maxlength="200" rows="2"
 placeholder="例如：新手友善、費用平分、請自備飲料"></textarea>
 <button type="submit">發起招募</button></form>
@@ -249,17 +431,23 @@ placeholder="例如：新手友善、費用平分、請自備飲料"></textarea>
 </section>"""
 
 
-def recruit_page(message=""):  # 招募已併入查詢頁，舊 /recruit 連結也回到同一頁
-    return render(message=message)
+def recruit_page(message="", user=None):  # 招募已併入查詢頁，舊 /recruit 連結也回到同一頁
+    return render(message=message, user=user)
 
 
-def create_recruit(form):
-    title, store, host = form.get("title", ""), form.get("store", ""), form.get("host", "")
-    if not title or not store or not host:
-        return recruit_page('<div class="card"><p class="unknown">標題、地點、暱稱都要填。</p></div>')
+NEED_LOGIN = ('<div class="card"><p class="unknown">請先<a href="#account">登入或註冊</a>'
+              '，再發起或加入招募。</p></div>')
+
+
+def create_recruit(form, user=None):
+    if not user:
+        return recruit_page(NEED_LOGIN)
+    title, store, host = form.get("title", ""), form.get("store", ""), user["nickname"]
+    if not title or not store:
+        return recruit_page('<div class="card"><p class="unknown">標題和地點都要填。</p></div>', user)
     day = date.fromisoformat(form["date"])
     if day < date.today():
-        return recruit_page('<div class="card"><p class="unknown">日期不能是過去。</p></div>')
+        return recruit_page('<div class="card"><p class="unknown">日期不能是過去。</p></div>', user)
     need = max(1, min(20, int(form.get("need", 1))))
     hours = max(0.5, min(12, float(form.get("hours", 4))))
     start_dt = datetime.combine(day, datetime.strptime(form.get("start", "19:00"), "%H:%M").time())
@@ -269,45 +457,71 @@ def create_recruit(form):
             "date": day.isoformat(), "start": form.get("start", "19:00"),
             "hours": hours, "end": end_text, "need": need, "host": host[:20],
             "note": form.get("note", "")[:200], "joined": [], "token": token,
+            "host_account": user["account"],
             "created": datetime.now().isoformat(timespec="seconds")}
     with _lock:
         items = load_recruits()
         items.append(item)
         save_recruits(items)
     return recruit_page(
-        f'<div class="card"><p class="ok">招募已發起！</p>'
-        f'<p>你的管理碼是 <b>{token}</b>，取消招募時會用到，請先記下來。</p></div>')
+        '<div class="card"><p class="ok">招募已發起！</p>'
+        '<p>在下方「我的團」可以查看，取消時直接按「取消這一團」即可。</p></div>', user)
 
 
-def join_recruit(form):
-    name = form.get("name", "")[:20]
-    if not name:
-        return recruit_page('<div class="card"><p class="unknown">請填暱稱。</p></div>')
+def join_recruit(form, user=None):
+    if not user:
+        return recruit_page(NEED_LOGIN)
     with _lock:
         items = load_recruits()
         for r in items:
             if r["id"] == form.get("id"):
-                if name == r["host"] or name in r["joined"]:
-                    return recruit_page('<div class="card"><p class="unknown">這個暱稱已經在團裡了。</p></div>')
+                if r.get("host_account") == user["account"]:
+                    return recruit_page('<div class="card"><p class="unknown">你是這一團的主揪。</p></div>', user)
+                if any(_member_account(m) == user["account"] for m in r["joined"]):
+                    return recruit_page('<div class="card"><p class="unknown">你已經加入這一團了。</p></div>', user)
                 if len(r["joined"]) >= r["need"]:
-                    return recruit_page('<div class="card"><p class="unknown">這一團已經滿了。</p></div>')
-                r["joined"].append(name)
+                    return recruit_page('<div class="card"><p class="unknown">這一團已經滿了。</p></div>', user)
+                r["joined"].append({"account": user["account"], "nickname": user["nickname"]})
                 save_recruits(items)
                 full = len(r["joined"]) >= r["need"]
                 msg = "加入成功，這一團滿團了！" if full else "加入成功！"
-                return recruit_page(f'<div class="card"><p class="ok">{msg}</p></div>')
-    return recruit_page('<div class="card"><p class="unknown">找不到這一團，可能已被取消。</p></div>')
+                return recruit_page(f'<div class="card"><p class="ok">{msg}</p></div>', user)
+    return recruit_page('<div class="card"><p class="unknown">找不到這一團，可能已被取消。</p></div>', user)
 
 
-def cancel_recruit(form):
+def leave_recruit(form, user=None):
+    if not user:
+        return recruit_page(NEED_LOGIN)
     with _lock:
         items = load_recruits()
-        kept = [r for r in items
-                if not (r["id"] == form.get("id") and secrets.compare_digest(r["token"], form.get("token", "")))]
-        if len(kept) == len(items):
-            return recruit_page('<div class="card"><p class="unknown">管理碼不正確，或這一團已不存在。</p></div>')
+        for r in items:
+            if r["id"] == form.get("id"):
+                before = len(r["joined"])
+                r["joined"] = [m for m in r["joined"] if _member_account(m) != user["account"]]
+                if len(r["joined"]) == before:
+                    return recruit_page('<div class="card"><p class="unknown">你不在這一團裡。</p></div>', user)
+                save_recruits(items)
+                return recruit_page('<div class="card"><p class="ok">已退出這一團。</p></div>', user)
+    return recruit_page('<div class="card"><p class="unknown">找不到這一團。</p></div>', user)
+
+
+def cancel_recruit(form, user=None):
+    with _lock:
+        items = load_recruits()
+        kept = []
+        removed = False
+        for r in items:
+            own = bool(user) and r.get("host_account") == user["account"]
+            by_token = bool(form.get("token")) and secrets.compare_digest(r.get("token", ""), form["token"])
+            if r["id"] == form.get("id") and (own or by_token):
+                removed = True
+                continue
+            kept.append(r)
+        if not removed:
+            return recruit_page(
+                '<div class="card"><p class="unknown">只有主揪能取消這一團（舊版招募請輸入管理碼）。</p></div>', user)
         save_recruits(kept)
-    return recruit_page('<div class="card"><p class="ok">招募已取消。</p></div>')
+    return recruit_page('<div class="card"><p class="ok">招募已取消。</p></div>', user)
 
 
 def book_page(q):  # 訂購步驟頁：官網「請登入會員」不跳轉，所以先在這裡給登入入口
@@ -328,40 +542,67 @@ def book_page(q):  # 訂購步驟頁：官網「請登入會員」不跳轉，�
 
 
 class Handler(BaseHTTPRequestHandler):
-    def send_html(self, body):
+    def send_html(self, body, cookie=None):
         data = body.encode("utf-8")
         self.send_response(200)
         self.send_header("Content-Type", "text/html; charset=utf-8")
         self.send_header("Content-Length", str(len(data)))
+        if cookie is not None:
+            self.send_header("Set-Cookie", cookie)
         self.end_headers()
         self.wfile.write(data)
+
+    def session_cookie(self, token):
+        secure = "; Secure" if self.headers.get("X-Forwarded-Proto") == "https" else ""
+        if token:
+            return (f"session={token}; Path=/; HttpOnly; SameSite=Lax; "
+                    f"Max-Age={SESSION_DAYS * 86400}{secure}")
+        return f"session=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0{secure}"
 
     def do_GET(self):
         query = {k: v[0] for k, v in parse_qs(urlparse(self.path).query).items()}
         if urlparse(self.path).path == "/book":
             return self.send_html(book_page(query))
         prefill = {k: query[k] for k in ("store", "date", "start", "hours") if query.get(k)}
-        self.send_html(render(prefill=prefill or None))
+        user = user_from_cookie(self.headers.get("Cookie"))
+        self.send_html(render(prefill=prefill or None, user=user))
 
     def do_POST(self):
         length = int(self.headers.get("Content-Length", 0))
         raw = parse_qs(self.rfile.read(length).decode("utf-8"))
         form = {k: v[0].strip() for k, v in raw.items()}
         path = urlparse(self.path).path
+        user = user_from_cookie(self.headers.get("Cookie"))
         try:
+            if path in ("/register", "/login"):
+                user, token, err = (register_user(form) if path == "/register"
+                                    else login_user(form))
+                if err:
+                    msg = f'<div class="card"><p class="unknown">{html.escape(err)}</p></div>'
+                    return self.send_html(render(message=msg))
+                msg = (f'<div class="card"><p class="ok">歡迎，{html.escape(user["nickname"])}！'
+                       '已登入，可以發起或加入招募了。</p></div>')
+                return self.send_html(render(message=msg, user=user),
+                                      cookie=self.session_cookie(token))
+            if path == "/logout":
+                logout_user(self.headers.get("Cookie"))
+                msg = '<div class="card"><p class="ok">已登出。</p></div>'
+                return self.send_html(render(message=msg), cookie=self.session_cookie(None))
             if path == "/recruit":
-                return self.send_html(create_recruit(form))
+                return self.send_html(create_recruit(form, user))
             if path == "/recruit/join":
-                return self.send_html(join_recruit(form))
+                return self.send_html(join_recruit(form, user))
+            if path == "/recruit/leave":
+                return self.send_html(leave_recruit(form, user))
             if path == "/recruit/cancel":
-                return self.send_html(cancel_recruit(form))
+                return self.send_html(cancel_recruit(form, user))
             results = search(form)
         except Exception as e:
-            if path.startswith("/recruit"):
+            if path.startswith("/recruit") or path in ("/register", "/login", "/logout"):
                 return self.send_html(recruit_page(
-                    f'<div class="card"><p class="unknown">操作失敗：{html.escape(str(e))}</p></div>'))
+                    f'<div class="card"><p class="unknown">操作失敗：{html.escape(str(e))}</p></div>', user))
             results = f'<div class="card"><p class="unknown">查詢失敗：{html.escape(str(e))}</p></div>'
-        self.send_html(render(results, form))
+        self.send_html(render(results, form, user=user))
 
     def log_message(self, *args):  # 保持主控台乾淨
         pass
