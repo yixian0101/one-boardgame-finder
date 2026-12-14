@@ -64,9 +64,12 @@ box-shadow:0 8px 24px rgba(0,0,0,.3)}
 PAGE = """<!doctype html><html lang="zh-Hant"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>ONE桌遊智慧定位與場地預約自動查詢</title>
+<link rel="icon" type="image/png" href="/favicon.png">
+<link rel="apple-touch-icon" href="/favicon.png">
 <style>{STYLE}</style></head><body><main>
 <div class="toast" id="toast"></div>
-<header><h1>ONE桌遊智慧定位與場地預約自動查詢</h1>{account}</header>
+<header><h1><img src="/favicon.png" alt="" width="40" height="40"
+style="border-radius:10px;vertical-align:-9px;margin-right:8px">ONE桌遊智慧定位與場地預約自動查詢</h1>{account}</header>
 <p class="muted">輸入位置與想預約的日期時段，自動找最近分店並查包廂空位。只查詢，不訂位。</p>
 <p><a href="#recruit"><b>約人招募在下方：發起或加入一團 ↓</b></a></p>
 <form method="post" action="/search">
@@ -647,6 +650,18 @@ class Handler(BaseHTTPRequestHandler):
         return f"session=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0{secure}"
 
     def do_GET(self):
+        if urlparse(self.path).path in ("/favicon.png", "/favicon.ico"):
+            try:
+                data = Path(__file__).with_name("favicon.png").read_bytes()
+            except OSError:
+                return self.send_html(render())
+            self.send_response(200)
+            self.send_header("Content-Type", "image/png")
+            self.send_header("Content-Length", str(len(data)))
+            self.send_header("Cache-Control", "public, max-age=86400")
+            self.end_headers()
+            self.wfile.write(data)
+            return
         query = {k: v[0] for k, v in parse_qs(urlparse(self.path).query).items()}
         if urlparse(self.path).path == "/book":
             return self.send_html(book_page(query))
