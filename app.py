@@ -90,13 +90,21 @@ style="border-radius:10px;vertical-align:-9px;margin-right:8px">Linear Al積吧<
 {recruit}
 <script>
 function locate(){{
-  if(!navigator.geolocation){{document.getElementById('locmsg').textContent='此瀏覽器不支援定位';return;}}
+  var msg=document.getElementById('locmsg');
+  if(!navigator.geolocation){{msg.textContent='此瀏覽器不支援定位，請改輸入地址或地標';return;}}
+  msg.textContent='定位中…';
   navigator.geolocation.getCurrentPosition(function(p){{
     document.getElementById('lat').value=p.coords.latitude;
     document.getElementById('lng').value=p.coords.longitude;
-    document.getElementById('locmsg').textContent='已取得目前定位，查詢時會優先使用';
-  }},function(){{document.getElementById('locmsg').textContent='定位失敗，請改輸入地址或地標';}});
+    msg.textContent='已取得目前定位，查詢時會優先使用';
+  }},function(e){{
+    if(e.code===1) msg.textContent='定位權限被拒絕：請到手機「設定 → 隱私權與安全性 → 定位服務」開啟，並允許瀏覽器使用定位，再重新整理；或改輸入地址或地標';
+    else if(e.code===3) msg.textContent='定位逾時，請再按一次「用目前定位」，或改輸入地址或地標';
+    else msg.textContent='定位失敗，請改輸入地址或地標';
+  }},{{timeout:10000,maximumAge:60000}});
 }}
+// 進入網站自動定位（已查詢或已帶座標時不重複定位）
+if(!document.getElementById('lat').value && !new URLSearchParams(location.search).get('location')) locate();
 function openAuth(tab){{
   var m=document.getElementById('auth-modal'); if(!m) return;
   m.classList.add('open'); switchAuth(tab||'login');
