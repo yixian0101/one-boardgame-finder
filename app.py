@@ -125,11 +125,10 @@ def search(form):
             ok, booked = v[0], v[1]
             room_id = v[2] if len(v) > 2 else None
             book = ""
-            if ok and room_id:  # 先到本站訂購步驟頁：登入 -> 官網訂購（官網不自動跳登入）
+            if ok and room_id:  # 直達官網訂購頁；裝訂購助手外掛會自動偵測登入（未登入跳登入頁）
                 hrs = (want[1] - want[0]).total_seconds() / 3600
-                url = (f"/book?room={room_id}&store={s['id']}&date={day.isoformat()}"
-                       f"&start={quote(form.get('start', '19:00'))}&hours={hrs:g}"
-                       f"&store_name={quote(s['name'])}&room_name={quote(name)}")
+                url = (core.BOOK.format(room=room_id, store=s["id"], date=day.isoformat())
+                       + f"&start={quote(form.get('start', '19:00'))}&hours={hrs:g}")
                 book = f' <a class="btn" href="{url}" target="_blank" rel="noopener">直接訂購</a>'
             return (f"<li>{html.escape(name)}："
                     + ('<span class="ok">✓ 可預約</span>' if ok else
@@ -151,9 +150,9 @@ def search(form):
         cards.append(
             (f'<div class="card"><h2>{html.escape(s["name"])}</h2>{badge}<p>{dist}<br>'
             f'{html.escape(s["address"])}<br>{status}</p><ul>{items}</ul>')
-            + (f'<p class="muted">訂購提示：點「直接訂購」先到訂購步驟頁（未登入先登入，再進官網訂購頁，日期已帶入），'
+            + (f'<p class="muted">訂購提示：點「直接訂購」直達官網訂購頁（日期已帶入；裝訂購助手外掛會自動偵測登入，未登入自動跳登入頁、登入後自動跳回），'
              f'開始時間選 {form.get("start", "19:00")}、時長選 {hours:g} 小時即可結帳付款；'
-             f'未登入會員的話，<a href="{core.LOGIN}" target="_blank" rel="noopener">先點此登入</a>'
+             f'沒裝外掛又未登入的話，<a href="{core.LOGIN}" target="_blank" rel="noopener">先點此登入</a>'
              f'再回來點直接訂購。</p>' if any(states) else "")
             + f'<p><a href="{nav}" target="_blank" rel="noopener">導航</a>　'
             f'<a href="{core.DETAIL.format(id=s["id"])}" target="_blank" rel="noopener">預約頁</a>　'
