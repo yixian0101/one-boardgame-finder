@@ -125,8 +125,11 @@ def search(form):
             ok, booked = v[0], v[1]
             room_id = v[2] if len(v) > 2 else None
             book = ""
-            if ok and room_id:  # 可預約包廂直連官網訂購頁（帶日期；開始/時長需在官網選）
-                url = core.BOOK.format(room=room_id, store=s["id"], date=day.isoformat())
+            if ok and room_id:  # 先到本站訂購步驟頁：登入 -> 官網訂購（官網不自動跳登入）
+                hrs = (want[1] - want[0]).total_seconds() / 3600
+                url = (f"/book?room={room_id}&store={s['id']}&date={day.isoformat()}"
+                       f"&start={quote(form.get('start', '19:00'))}&hours={hrs:g}"
+                       f"&store_name={quote(s['name'])}&room_name={quote(name)}")
                 book = f' <a class="btn" href="{url}" target="_blank" rel="noopener">直接訂購</a>'
             return (f"<li>{html.escape(name)}："
                     + ('<span class="ok">✓ 可預約</span>' if ok else
@@ -148,7 +151,7 @@ def search(form):
         cards.append(
             (f'<div class="card"><h2>{html.escape(s["name"])}</h2>{badge}<p>{dist}<br>'
             f'{html.escape(s["address"])}<br>{status}</p><ul>{items}</ul>')
-            + (f'<p class="muted">訂購提示：點「直接訂購」進官網訂購頁（日期已帶入），'
+            + (f'<p class="muted">訂購提示：點「直接訂購」先到訂購步驟頁（未登入先登入，再進官網訂購頁，日期已帶入），'
              f'開始時間選 {form.get("start", "19:00")}、時長選 {hours:g} 小時即可結帳付款；'
              f'未登入會員的話，<a href="{core.LOGIN}" target="_blank" rel="noopener">先點此登入</a>'
              f'再回來點直接訂購。</p>' if any(states) else "")
@@ -308,6 +311,23 @@ def cancel_recruit(form):
     return recruit_page('<div class="card"><p class="ok">招募已取消。</p></div>')
 
 
+def book_page(q):  # 訂購步驟頁：官網「請登入會員」不跳轉，所以先在這裡給登入入口
+    room, store, day = q.get("room", ""), q.get("store", ""), q.get("date", "")
+    start, hours = q.get("start", "19:00"), q.get("hours", "4")
+    if not (room.isdigit() and store.isdigit() and len(day) == 10):
+        return render('<div class="card"><p class="unknown">訂購連結不完整，請回查詢頁重新查詢。</p></div>')
+    order = core.BOOK.format(room=room, store=store, date=day)
+    body = f"""<div class="card"><h2>訂購步驟</h2>
+    <p>{html.escape(q.get('store_name', ''))}・{html.escape(q.get('room_name', ''))}<br>
+    {html.escape(day)} {html.escape(start)} 開始，打 {html.escape(hours)} 小時</p>
+    <p><b>第 1 步：先登入會員</b>（官網不會自動跳登入頁；已登入可跳過）<br>
+    <a class="btn" href="{core.LOGIN}" target="_blank" rel="noopener">前往會員登入</a></p>
+    <p><b>第 2 步：進官網訂購頁</b>（日期已帶入，開始時間選 {html.escape(start)}、時長選 {html.escape(hours)} 小時）<br>
+    <a class="btn" href="{order}" target="_blank" rel="noopener">前往訂購付款</a></p>
+    <p class="muted">若官網跳「請登入會員」又不轉頁，回到本頁點第 1 步登入，登入完再點第 2 步即可。</p></div>"""
+    return render(body)
+
+
 class Handler(BaseHTTPRequestHandler):
     def send_html(self, body):
         data = body.encode("utf-8")
@@ -319,6 +339,8 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_GET(self):
         query = {k: v[0] for k, v in parse_qs(urlparse(self.path).query).items()}
+        if urlparse(self.path).path == "/book":
+            return self.send_html(book_page(query))
         prefill = {k: query[k] for k in ("store", "date", "start", "hours") if query.get(k)}
         self.send_html(render(prefill=prefill or None))
 
