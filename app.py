@@ -154,6 +154,7 @@ def search(form):
              f'再回來點直接訂購。</p>' if any(states) else "")
             + f'<p><a href="{nav}" target="_blank" rel="noopener">導航</a>　'
             f'<a href="{core.DETAIL.format(id=s["id"])}" target="_blank" rel="noopener">預約頁</a>　'
+            f'<a href="{core.LOGIN}" target="_blank" rel="noopener">會員登入</a>　'
             f'<a class="btn" href="{recruit_link}">在此店招募</a></p></div>')
     return "".join(cards)
 
