@@ -62,6 +62,8 @@ background:#292524;color:#fff8ee;padding:12px 28px;border-radius:999px;font-size
 box-shadow:0 8px 24px rgba(0,0,0,.3)}
 .toast.show{display:block}
 .auth-switch{text-align:center;margin:14px 0 2px}
+.book-select{width:auto;display:inline-block;padding:7px 10px;border:0;border-radius:8px;
+background:#d97706;color:#fff;font-size:15px;font-weight:600;cursor:pointer}
 .mobile-login{display:none;background:#fff;border:2px solid #d97706;color:#b45309;
 border-radius:8px;padding:4px 12px;text-decoration:none;font-weight:700}
 @media (max-width:700px){.mobile-login{display:inline-block}}
@@ -216,19 +218,25 @@ def search(form, user=None):
                   '<span class="unknown">？ 無法判讀，請人工確認</span>')
         def room_li(name, v):
             ok, booked = v[0], v[1]
-            room_id = v[2] if len(v) > 2 else None
-            book = ""
-            if ok and room_id:  # 直達官網訂購頁；裝訂購助手外掛會自動偵測登入（未登入跳登入頁）
-                hrs = (want[1] - want[0]).total_seconds() / 3600
-                url = (core.BOOK.format(room=room_id, store=s["id"], date=day.isoformat())
-                       + f"&start={quote(form.get('start', '19:00'))}&hours={hrs:g}")
-                book = f' <a class="btn" href="{url}" target="_blank" rel="noopener">直接訂購</a>'
             return (f"<li>{html.escape(name)}："
                     + ('<span class="ok">✓</span>' if ok else
                        '<span class="no">✗</span>' if ok is False else
                        '<span class="unknown">？</span>')
                     + (f"（{html.escape(', '.join(booked))}）" if booked else "")
-                    + book + "</li>")
+                    + "</li>")
+        # 直接訂購：一個圖標下拉選單，選包廂自動跳官網訂購頁
+        book_options = ""
+        for name, v in rooms.items():
+            if v[0] and len(v) > 2 and v[2]:
+                hrs = (want[1] - want[0]).total_seconds() / 3600
+                url = (core.BOOK.format(room=v[2], store=s["id"], date=day.isoformat())
+                       + f"&start={quote(form.get('start', '19:00'))}&hours={hrs:g}")
+                book_options += f'<option value="{html.escape(url)}">{html.escape(name)}</option>'
+        book_select = ""
+        if book_options:
+            book_select = ('<select class="book-select" aria-label="直接訂購" '
+                           'onchange="if(this.value){window.open(this.value,&apos;_blank&apos;);this.selectedIndex=0;}">'
+                           '<option value="">🛒 直接訂購</option>' + book_options + '</select>　')
         items = "".join(room_li(name, v) for name, v in rooms.items())
         nav = f"https://maps.google.com/?q={s['lat']:.6f},{s['lng']:.6f}"
         here = recruits_for_store(s["name"])  # 這家店目前有人招募嗎
@@ -244,12 +252,13 @@ def search(form, user=None):
         cards.append(
             (f'<div class="card"><h2>{html.escape(s["name"])}</h2>{badge}<p>{dist}<br>'
             f'{html.escape(s["address"])}<br>{status}</p><ul>{items}</ul>')
-            + (f'<p class="muted">訂購提示：點「直接訂購」直達官網訂購頁（日期已帶入；裝訂購助手外掛會自動偵測登入，未登入自動跳登入頁、登入後自動跳回），'
+            + (f'<p class="muted">訂購提示：點「🛒 直接訂購」選包廂直達官網訂購頁（日期已帶入；裝訂購助手外掛會自動偵測登入，未登入自動跳登入頁、登入後自動跳回），'
              f'開始時間選 {form.get("start", "19:00")}、時長選 {hours:g} 小時即可結帳付款；'
              f'沒裝外掛又未登入的話，<a href="{core.LOGIN}" target="_blank" rel="noopener">先點此登入</a>'
-             f'再回來點直接訂購。</p>' if any(states) else "")
+             f'再回來選包廂訂購。</p>' if any(states) else "")
             + f'<p><a href="{nav}" target="_blank" rel="noopener">導航</a>　'
             f'<a href="{core.DETAIL.format(id=s["id"])}" target="_blank" rel="noopener">預約頁</a>　'
+            + book_select
             + (f'<a class="mobile-login" href="{core.LOGIN}" target="_blank" rel="noopener">'
                f'📱 先登入官網</a>　' if any(states) else "")
             + f'<a class="btn" href="{recruit_link}">在此店招募</a></p></div>')
