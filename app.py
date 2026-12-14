@@ -53,12 +53,17 @@ box-shadow:0 10px 30px rgba(0,0,0,.25);max-height:85vh;overflow:auto}
 .tabs button.active{background:#0f766e;color:#fff}
 .modal-box form{box-shadow:none;padding:0;margin:0}
 .close-x{float:right;background:none;color:#64748b;width:auto;margin:0;padding:0 4px;font-size:22px}
+.toast{display:none;position:fixed;top:24px;left:50%;transform:translateX(-50%);z-index:60;
+background:#1c2733;color:#fff;padding:12px 28px;border-radius:999px;font-size:17px;font-weight:700;
+box-shadow:0 8px 24px rgba(0,0,0,.3)}
+.toast.show{display:block}
 """
 
 PAGE = """<!doctype html><html lang="zh-Hant"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>ONE桌遊智慧定位與場地預約自動查詢</title>
 <style>{STYLE}</style></head><body><main>
+<div class="toast" id="toast"></div>
 <header><h1>ONE桌遊智慧定位與場地預約自動查詢</h1>{account}</header>
 <p class="muted">輸入位置與想預約的日期時段，自動找最近分店並查包廂空位。只查詢，不訂位。</p>
 <p><a href="#recruit"><b>約人招募在下方：發起或加入一團 ↓</b></a></p>
@@ -73,7 +78,7 @@ PAGE = """<!doctype html><html lang="zh-Hant"><head><meta charset="utf-8">
 <div><label>顯示幾家最近分店</label>
 <select name="top"><option>3</option><option selected>5</option><option>8</option></select></div></div>
 <div class="row"><div><label>開始（24 小時制）</label>{start_select}</div>
-<div><label>打幾小時</label><input type="number" name="hours" value="{hours}" min="1" max="12" step="0.5" required></div></div>
+<div><label>打幾小時</label>{hours_select}</div></div>
 <button type="submit">查詢空位</button>
 </form>
 {results}
@@ -99,6 +104,13 @@ function switchAuth(tab){{
   document.getElementById('tab-register').classList.toggle('active', tab==='register');
 }}
 if(location.hash==='#account') openAuth('login');
+function showToast(text){{
+  var t=document.getElementById('toast'); t.textContent=text; t.classList.add('show');
+  setTimeout(function(){{t.classList.remove('show');}},1500);
+}}
+if(new URLSearchParams(location.search).get('login')==='1'){{
+  openAuth('login'); showToast('請先登錄');
+}}
 </script></main></body></html>"""
 
 
@@ -116,6 +128,16 @@ def time_select(value="19:00"):  # 24 小時制開始時間：時 00–23、分 
             f'<span>:</span><select name="start_minute" aria-label="開始分">{mins}</select></div>')
 
 
+def hours_select(value="4"):  # 打幾小時：整數下拉選單 1–12
+    try:
+        current = max(1, min(12, round(float(value))))
+    except (TypeError, ValueError):
+        current = 4
+    options = "".join(f'<option value="{h}"{" selected" if h == current else ""}>{h} 小時</option>'
+                      for h in range(1, 13))
+    return f'<select name="hours" aria-label="打幾小時">{options}</select>'
+
+
 def render(results="", form=None, message="", prefill=None, user=None):
     form = form or {}
     values = {
@@ -125,7 +147,7 @@ def render(results="", form=None, message="", prefill=None, user=None):
         "locmsg": "已取得目前定位，查詢時會優先使用" if form.get("lat") else "",
         "day": form.get("date") or (date.today() + timedelta(days=1)).isoformat(),
         "start_select": time_select(form.get("start", "19:00")),
-        "hours": form.get("hours", "4"),
+        "hours_select": hours_select(form.get("hours", "4")),
         "results": results, "STYLE": STYLE,
         "account": account_section(user, prefill),
         "recruit": recruit_section(message, prefill, user),
@@ -133,9 +155,9 @@ def render(results="", form=None, message="", prefill=None, user=None):
     return PAGE.format(**values)
 
 
-def search(form):
+def search(form, user=None):
     day = date.fromisoformat(form["date"])
-    hours = max(0.5, min(12, float(form.get("hours", 4))))
+    hours = max(1, min(12, round(float(form.get("hours", 4)))))
     start_dt = datetime.combine(day, datetime.strptime(form["start"], "%H:%M").time())
     want = (start_dt, start_dt + timedelta(hours=hours))
     stores = core.load_stores() or core.update_stores()
@@ -195,7 +217,8 @@ def search(form):
                      f'<a href="#recruit">{titles}</a></p>')
         hours = (want[1] - want[0]).total_seconds() / 3600
         recruit_link = (f"/?store={quote(s['name'])}&date={day.isoformat()}"
-                        f"&start={form.get('start', '19:00')}&hours={hours:g}#recruit")
+                        f"&start={form.get('start', '19:00')}&hours={hours:g}"
+                        + ("" if user else "&login=1") + "#recruit")
         cards.append(
             (f'<div class="card"><h2>{html.escape(s["name"])}</h2>{badge}<p>{dist}<br>'
             f'{html.escape(s["address"])}<br>{status}</p><ul>{items}</ul>')
@@ -476,7 +499,7 @@ def recruit_section(message="", prefill=None, user=None):
 <div class="row"><div><label>日期</label><input type="date" name="date" value="{day_value}" required></div>
 <div><label>還缺幾人</label><input type="number" name="need" value="1" min="1" max="20" required></div></div>
 <div class="row"><div><label>開始（24 小時制）</label>{time_select(start_value)}</div>
-<div><label>打幾小時</label><input type="number" name="hours" value="{hours_value}" min="1" max="12" step="0.5" required></div></div>
+<div><label>打幾小時</label>{hours_select(hours_value)}</div></div>
 <label>備註（選填）</label><textarea name="note" maxlength="200" rows="2"
 placeholder="例如：新手友善、費用平分、請自備飲料"></textarea>
 <button type="submit">發起招募</button></form>
@@ -503,7 +526,7 @@ def create_recruit(form, user=None):
     if day < date.today():
         return recruit_page('<div class="card"><p class="unknown">日期不能是過去。</p></div>', user)
     need = max(1, min(20, int(form.get("need", 1))))
-    hours = max(0.5, min(12, float(form.get("hours", 4))))
+    hours = max(1, min(12, round(float(form.get("hours", 4)))))
     start_dt = datetime.combine(day, datetime.strptime(form.get("start", "19:00"), "%H:%M").time())
     end_text = (start_dt + timedelta(hours=hours)).strftime("%H:%M")
     token = secrets.token_hex(3)
@@ -666,7 +689,7 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send_html(leave_recruit(form, user))
             if path == "/recruit/cancel":
                 return self.send_html(cancel_recruit(form, user))
-            results = search(form)
+            results = search(form, user)
         except Exception as e:
             if path.startswith("/recruit") or path in ("/register", "/login", "/logout"):
                 return self.send_html(recruit_page(
