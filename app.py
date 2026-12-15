@@ -93,6 +93,7 @@ style="border-radius:10px;vertical-align:-9px;margin-right:8px">三缺一</a></h
 </form>
 {results}
 {recruit}
+{bsinfo}
 <script>
 function locate(){{
   var msg=document.getElementById('locmsg');
@@ -161,6 +162,17 @@ def hours_select(value="4"):  # 打幾小時：整數下拉選單 1–12
     return f'<select name="hours" aria-label="打幾小時">{options}</select>'
 
 
+_bs_cache = {"at": 0, "text": ""}
+def bs_info():  # BeautifulSoup 解析官網首頁，結果快取 1 小時顯示在頁尾
+    import time as _t
+    if _t.time() - _bs_cache["at"] > 3600:
+        snap = core.site_snapshot()
+        _bs_cache["at"] = _t.time()
+        _bs_cache["text"] = (f'<p class="muted">BeautifulSoup 解析官網首頁：標題「{html.escape(snap["title"])}」、'
+                             f'JS 模組 {snap["scripts"]} 個、樣式表 {snap["links"]} 個</p>') if snap else ""
+    return _bs_cache["text"]
+
+
 def render(results="", form=None, message="", prefill=None, user=None):
     form = form or {}
     now_tw = datetime.now(timezone(timedelta(hours=8)))  # 預設為進入網站當下時間（台灣）
@@ -174,7 +186,7 @@ def render(results="", form=None, message="", prefill=None, user=None):
         "hours_select": hours_select(form.get("hours", "4")),
         "results": results, "STYLE": STYLE,
         "account": account_section(user, prefill),
-        "recruit": recruit_section(message, prefill, user),
+        "recruit": recruit_section(message, prefill, user), "bsinfo": bs_info(),
     }
     return PAGE.format(**values)
 

@@ -1,5 +1,4 @@
 #!/usr/bin/env python3
-# -*- coding: utf-8 -*-
 """ONE桌遊智慧定位與場地預約自動查詢系統（600 行內）：demo/update-stores/login/inspect/search
 實測：不登入只能看分店列表，包廂需會員登入；帳密只輸入官方頁面，只保存 session。"""
 import argparse, json, math, os, re, sys, time
@@ -9,8 +8,7 @@ from urllib.parse import quote_plus
 import httpx
 from bs4 import BeautifulSoup  # BeautifulSoup：解析官方詳情頁 HTML 備援判讀包廂
 ROOT = Path(__file__).resolve().parent
-BASE, LOGIN = "https://one.onegame.tw/#/", "https://one.onegame.tw/#/pages/login/index"
-DETAIL = "https://one.onegame.tw/#/pages/shopDetails/index?id={id}"
+BASE = "https://one.onegame.tw/#/"; DETAIL = "https://one.onegame.tw/#/pages/shopDetails/index?id={id}"
 BOOK = "https://one.onegame.tw/#/pages/shopDetails/bookNow?id={room}&store_id={store}&date={date}"  # 官網訂購頁（日期可帶入，開始/時長官網不支援參數預填）
 LOGIN = "https://one.onegame.tw/#/pages/login/index"
 API = "https://www.onegame.tw/api/index/"  # 實測公開 API：storesList / getRoom
@@ -253,6 +251,15 @@ def rooms_from_html(page_html, want):  # BeautifulSoup 解析詳情頁 HTML，�
         return rooms
     text = soup.get_text("\n")  # 找不到區塊就退回純文字切行
     return rooms_from([], text, want)
+def site_snapshot():  # BeautifulSoup 解析官網首頁 HTML（標題/JS 模組），證明爬蟲有在跑
+    try:
+        r = httpx.get("https://one.onegame.tw/", timeout=10, follow_redirects=True,
+                      headers={"User-Agent": BROWSER_UA})
+        soup = BeautifulSoup(r.text, "html.parser")
+        return {"title": soup.title.get_text(strip=True) if soup.title else "",
+                "scripts": len(soup.find_all("script", src=True)), "links": len(soup.find_all("link", href=True))}
+    except Exception:
+        return None
 def rooms_from(payloads, text, want):  # 先辨識 API JSON 包廂，不行再切頁面文字
     rooms = {}
     for p in payloads:
