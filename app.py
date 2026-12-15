@@ -244,7 +244,7 @@ def search(form, user=None):
                     + ('<span class="ok">✓</span>' if ok else
                        '<span class="no">✗</span>' if ok is False else
                        '<span class="unknown">？</span>')
-                    + (f"（{html.escape(', '.join(booked))}）" if booked else "")
+                    + (f'<br><span class="muted">已被預約（{html.escape(", ".join(booked))}）</span>' if booked else "")
                     + "</li>")
         # 直接訂購：一個圖標下拉選單，選包廂自動跳官網訂購頁
         book_options = ""
