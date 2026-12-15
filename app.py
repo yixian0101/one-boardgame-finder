@@ -55,7 +55,7 @@ box-shadow:0 10px 30px rgba(0,0,0,.25);max-height:85vh;overflow:auto}
 .tabs{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:12px 0 4px}
 .tabs button{margin:0;background:#f5ede3;color:#44403c}
 .tabs button.active{background:#0f766e;color:#fff}
-.modal-box form{box-shadow:none;padding:0;margin:0}
+.modal-box form{box-shadow:none;padding:0;margin:0;border:0;background:none}
 .close-x{float:right;background:none;color:#78716c;width:auto;margin:0;padding:0 4px;font-size:22px}
 .toast{display:none;position:fixed;top:24px;left:50%;transform:translateX(-50%);z-index:60;
 background:#292524;color:#fff8ee;padding:12px 28px;border-radius:999px;font-size:17px;font-weight:700;
