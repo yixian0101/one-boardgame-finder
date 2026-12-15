@@ -280,10 +280,7 @@ def search(form, user=None):
              if any(states) else "")
             + f'<p><a href="{nav}" target="_blank" rel="noopener">導航</a>　'
             f'<a href="{core.DETAIL.format(id=s["id"])}" target="_blank" rel="noopener">預約頁</a></p>'
-            + '<div class="actions">'
-            + (f'<a class="mobile-login" href="{core.LOGIN}" target="_blank" rel="noopener">'
-               f'先登入官網</a>' if any(states) else "")
-            + book_select
+            + '<div class="actions">' + book_select
             + f'<a class="btn" href="{recruit_link}">在此店招募</a></div></div>')
     return "".join(cards)
 
