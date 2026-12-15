@@ -68,7 +68,7 @@ color:#fff;font-size:15px;font-weight:600;cursor:pointer;text-align:center;text-
 .mobile-login{display:none;background:#fff;border:2px solid #d97706;color:#b45309;
 border-radius:8px;padding:4px 12px;text-decoration:none;font-weight:700}
 @media (max-width:700px){.mobile-login{display:block}}
-.recruit-toggle{margin:12px 0}
+.recruit-toggle{margin:0}
 .recruit-toggle summary{list-style:none;text-align:center;padding:14px;border-radius:10px;
 background:#0f766e;color:#fff;font-size:18px;font-weight:700;cursor:pointer}
 .recruit-toggle summary::-webkit-details-marker{display:none}
@@ -291,6 +291,46 @@ def search(form, user=None):
 
 
 
+
+# ---------- Supabase 儲存（設定環境變數後啟用，否則用本機檔案） ----------
+# Render Environment 設定 SUPABASE_URL 與 SUPABASE_SERVICE_KEY（不要寫進程式碼）。
+# 資料存在 app_kv 表（key/value jsonb），帳號與招募重新部署後不會消失。
+import urllib.request as _urlreq
+
+SUPABASE_URL = os.getenv("SUPABASE_URL", "").rstrip("/")
+SUPABASE_KEY = os.getenv("SUPABASE_SERVICE_KEY", "")
+
+
+def _sb_get(key):
+    if not (SUPABASE_URL and SUPABASE_KEY):
+        return None
+    req = _urlreq.Request(
+        f"{SUPABASE_URL}/rest/v1/app_kv?key=eq.{key}&select=value",
+        headers={"apikey": SUPABASE_KEY, "Authorization": f"Bearer {SUPABASE_KEY}"})
+    try:
+        with _urlreq.urlopen(req, timeout=10) as resp:
+            rows = json.loads(resp.read().decode("utf-8"))
+        return rows[0]["value"] if rows else None
+    except Exception:
+        return None
+
+
+def _sb_set(key, value):
+    if not (SUPABASE_URL and SUPABASE_KEY):
+        return False
+    body = json.dumps({"key": key, "value": value}).encode("utf-8")
+    req = _urlreq.Request(
+        f"{SUPABASE_URL}/rest/v1/app_kv", data=body, method="POST",
+        headers={"apikey": SUPABASE_KEY, "Authorization": f"Bearer {SUPABASE_KEY}",
+                 "Content-Type": "application/json",
+                 "Prefer": "resolution=merge-duplicates"})
+    try:
+        with _urlreq.urlopen(req, timeout=10):
+            return True
+    except Exception:
+        return False
+
+
 # ---------- 帳號（暱稱＋帳號＋密碼） ----------
 # 帳號存在 users.json（可用環境變數 USER_DB 改路徑）；密碼只存加鹽雜湊，不存明碼。
 # 注意：Render 免費方案檔案系統是暫時的，重新部署後帳號可能消失，正式使用建議改接資料庫。
@@ -300,6 +340,9 @@ SESSION_DAYS = 30
 
 
 def load_users():
+    data = _sb_get("users")
+    if isinstance(data, dict):
+        return {"users": data.get("users", {}), "sessions": data.get("sessions", {})}
     try:
         data = json.loads(USER_DB.read_text(encoding="utf-8"))
         return {"users": data.get("users", {}), "sessions": data.get("sessions", {})}
@@ -308,6 +351,8 @@ def load_users():
 
 
 def save_users(data):
+    if _sb_set("users", data):
+        return
     USER_DB.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
 
 
@@ -445,6 +490,9 @@ RECRUIT_DB = Path(os.getenv("RECRUIT_DB", Path(__file__).with_name("recruits.jso
 
 
 def load_recruits():
+    data = _sb_get("recruits")
+    if isinstance(data, list):
+        return data
     try:
         return json.loads(RECRUIT_DB.read_text(encoding="utf-8"))
     except (OSError, ValueError):
@@ -452,6 +500,8 @@ def load_recruits():
 
 
 def save_recruits(items):
+    if _sb_set("recruits", items):
+        return
     RECRUIT_DB.write_text(json.dumps(items, ensure_ascii=False, indent=2), encoding="utf-8")
 
 
@@ -549,7 +599,7 @@ def recruit_section(message="", prefill=None, user=None):
 <section id="recruit"><h1>約人招募</h1>
 {message}{hint}
 {my_groups}
-<details class="recruit-toggle"{" open" if store_value else ""}><summary>發起招募</summary>
+<div class="card"><details class="recruit-toggle"{" open" if store_value else ""}><summary>發起招募</summary>
 {create_form}
 <label>招募標題</label><input name="title" maxlength="40" required placeholder="例如：麻將三缺一">
 <label>地點（分店或地點）</label><input name="store" maxlength="40" required value="{store_value}" placeholder="例如：IN FUN新竹店">
@@ -559,7 +609,7 @@ def recruit_section(message="", prefill=None, user=None):
 <div><label>幾小</label>{hours_select(hours_value)}</div></div>
 <label>備註（選填）</label><textarea name="note" maxlength="200" rows="2"
 placeholder="例如：新手友善、費用平分、請自備飲料"></textarea>
-<button type="submit">發起招募</button></form></details>
+<button type="submit">發起招募</button></form></details></div>
 <h2>目前招募中</h2>
 {''.join(cards) or '<p class="muted">目前沒有招募中的團，當第一個主揪吧。</p>'}
 </section>"""
