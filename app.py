@@ -274,15 +274,16 @@ def search(form, user=None):
         cards.append(
             (f'<div class="card"><h2>{html.escape(s["name"])}</h2>{badge}<p>{dist}<br>'
             f'{html.escape(s["address"])}<br>{status}</p><ul>{items}</ul>')
-            + (f'<p class="muted">訂購提示：點「🛒 直接訂購」選包廂直達官網訂購頁（日期已帶入；裝訂購助手外掛會自動偵測登入，未登入自動跳登入頁、登入後自動跳回），'
-             f'開始時間選 {form.get("start", "19:00")}、時長選 {hours:g} 小時即可結帳付款；'
-             f'沒裝外掛又未登入的話，<a href="{core.LOGIN}" target="_blank" rel="noopener">先點此登入</a>'
-             f'再回來選包廂訂購。</p>' if any(states) else "")
+            + (f'<p style="color:#dc2626;font-weight:800;font-size:17px;margin:8px 0 2px">'
+             f'<a href="{core.LOGIN}" target="_blank" rel="noopener" style="color:#dc2626">未登入官網請先登入官網</a></p>'
+             f'<p class="muted">訂購時開始時間選 {form.get("start", "19:00")}、時長選 {hours:g} 小時即可結帳付款。</p>'
+             if any(states) else "")
             + f'<p><a href="{nav}" target="_blank" rel="noopener">導航</a>　'
             f'<a href="{core.DETAIL.format(id=s["id"])}" target="_blank" rel="noopener">預約頁</a></p>'
-            + '<div class="actions">' + book_select
+            + '<div class="actions">'
             + (f'<a class="mobile-login" href="{core.LOGIN}" target="_blank" rel="noopener">'
                f'先登入官網</a>' if any(states) else "")
+            + book_select
             + f'<a class="btn" href="{recruit_link}">在此店招募</a></div></div>')
     return "".join(cards)
 
