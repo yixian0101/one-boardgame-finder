@@ -72,7 +72,12 @@ border:1px solid #e7ddd0;border-radius:10px;box-shadow:0 8px 24px rgba(0,0,0,.18
 .book-menu .menu a:active,.book-menu .menu a:hover{background:#fff3e0}
 .mobile-login{display:none;background:#fff;border:2px solid #d97706;color:#b45309;
 border-radius:8px;padding:4px 12px;text-decoration:none;font-weight:700}
-@media (max-width:700px){.mobile-login{display:inline-block}}
+@media (max-width:700px){.mobile-login{display:block}}
+.actions{display:flex;flex-wrap:nowrap;gap:8px;margin:10px 0 4px}
+.actions>*{flex:1;text-align:center;white-space:nowrap}
+.actions .btn,.actions .mobile-login{padding:8px 4px;font-size:15px}
+.actions .book-menu summary{padding:8px 4px;font-size:15px;text-align:center}
+@media (max-width:700px){.actions .btn,.actions .mobile-login,.actions .book-menu summary{font-size:14px}}
 .auth-switch a{color:#0f766e;text-decoration:underline;cursor:pointer;font-weight:700}
 """
 
@@ -258,7 +263,7 @@ def search(form, user=None):
         book_select = ""
         if book_options:
             book_select = ('<details class="book-menu"><summary>🛒 直接訂購</summary>'
-                           '<div class="menu">' + book_options + '</div></details>　')
+                           '<div class="menu">' + book_options + '</div></details>')
         items = "".join(room_li(name, v) for name, v in rooms.items())
         nav = f"https://maps.google.com/?q={s['lat']:.6f},{s['lng']:.6f}"
         here = recruits_for_store(s["name"])  # 這家店目前有人招募嗎
@@ -279,11 +284,11 @@ def search(form, user=None):
              f'沒裝外掛又未登入的話，<a href="{core.LOGIN}" target="_blank" rel="noopener">先點此登入</a>'
              f'再回來選包廂訂購。</p>' if any(states) else "")
             + f'<p><a href="{nav}" target="_blank" rel="noopener">導航</a>　'
-            f'<a href="{core.DETAIL.format(id=s["id"])}" target="_blank" rel="noopener">預約頁</a>　'
-            + book_select
+            f'<a href="{core.DETAIL.format(id=s["id"])}" target="_blank" rel="noopener">預約頁</a></p>'
+            + '<div class="actions">' + book_select
             + (f'<a class="mobile-login" href="{core.LOGIN}" target="_blank" rel="noopener">'
-               f'📱 先登入官網</a>　' if any(states) else "")
-            + f'<a class="btn" href="{recruit_link}">在此店招募</a></p></div>')
+               f'先登入官網</a>' if any(states) else "")
+            + f'<a class="btn" href="{recruit_link}">在此店招募</a></div></div>')
     return "".join(cards)
 
 
