@@ -93,7 +93,6 @@ style="border-radius:10px;vertical-align:-9px;margin-right:8px">三缺一</a></h
 </form>
 {results}
 {recruit}
-{bsinfo}
 <script>
 function locate(){{
   var msg=document.getElementById('locmsg');
@@ -186,7 +185,7 @@ def render(results="", form=None, message="", prefill=None, user=None):
         "hours_select": hours_select(form.get("hours", "4")),
         "results": results, "STYLE": STYLE,
         "account": account_section(user, prefill),
-        "recruit": recruit_section(message, prefill, user), "bsinfo": bs_info(),
+        "recruit": recruit_section(message, prefill, user),
     }
     return PAGE.format(**values)
 
