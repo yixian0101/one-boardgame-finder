@@ -275,7 +275,7 @@ def search(form, user=None):
             (f'<div class="card"><h2>{html.escape(s["name"])}</h2>{badge}<p>{dist}<br>'
             f'{html.escape(s["address"])}<br>{status}</p><ul>{items}</ul>')
             + (f'<p style="color:#dc2626;font-weight:800;font-size:17px;margin:8px 0 2px">'
-             f'<a href="{core.LOGIN}" target="_blank" rel="noopener" style="color:#dc2626">未登入官網請先登入官網（登入完切回本頁）</a></p>'
+             f'<a href="{core.LOGIN}" target="_blank" rel="noopener" style="color:#dc2626">未登入官網請先登入（登入完切回本頁）</a></p>'
              f'<p class="muted">訂購時開始時間選 {form.get("start", "19:00")}、時長選 {hours:g} 小時即可結帳付款。</p>'
              if any(states) else "")
             + f'<p><a href="{nav}" target="_blank" rel="noopener">導航</a>　'
