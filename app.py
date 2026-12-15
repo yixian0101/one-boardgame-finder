@@ -62,22 +62,16 @@ background:#292524;color:#fff8ee;padding:12px 28px;border-radius:999px;font-size
 box-shadow:0 8px 24px rgba(0,0,0,.3)}
 .toast.show{display:block}
 .auth-switch{text-align:center;margin:14px 0 2px}
-.book-menu{display:inline-block;position:relative;vertical-align:middle}
-.book-menu summary{list-style:none;padding:7px 12px;border-radius:8px;background:#d97706;
-color:#fff;font-size:15px;font-weight:600;cursor:pointer}
-.book-menu summary::-webkit-details-marker{display:none}
-.book-menu .menu{position:absolute;left:0;top:110%;z-index:30;min-width:220px;background:#fffdf8;
-border:1px solid #e7ddd0;border-radius:10px;box-shadow:0 8px 24px rgba(0,0,0,.18);padding:6px}
-.book-menu .menu a{display:block;padding:10px 12px;color:#292524;text-decoration:none;border-radius:8px}
-.book-menu .menu a:active,.book-menu .menu a:hover{background:#fff3e0}
+.book-select{width:100%;height:100%;padding:8px 4px;border:0;border-radius:8px;background:#d97706;
+color:#fff;font-size:15px;font-weight:600;cursor:pointer;text-align:center;text-align-last:center;
+-webkit-appearance:none;appearance:none}
 .mobile-login{display:none;background:#fff;border:2px solid #d97706;color:#b45309;
 border-radius:8px;padding:4px 12px;text-decoration:none;font-weight:700}
 @media (max-width:700px){.mobile-login{display:block}}
 .actions{display:flex;flex-wrap:nowrap;gap:8px;margin:10px 0 4px}
 .actions>*{flex:1;text-align:center;white-space:nowrap}
 .actions .btn,.actions .mobile-login{padding:8px 4px;font-size:15px}
-.actions .book-menu summary{padding:8px 4px;font-size:15px;text-align:center}
-@media (max-width:700px){.actions .btn,.actions .mobile-login,.actions .book-menu summary{font-size:14px}}
+@media (max-width:700px){.actions .btn,.actions .mobile-login,.actions .book-select{font-size:14px}}
 .auth-switch a{color:#0f766e;text-decoration:underline;cursor:pointer;font-weight:700}
 """
 
@@ -259,11 +253,12 @@ def search(form, user=None):
                 hrs = (want[1] - want[0]).total_seconds() / 3600
                 url = (core.BOOK.format(room=v[2], store=s["id"], date=day.isoformat())
                        + f"&start={quote(form.get('start', '19:00'))}&hours={hrs:g}")
-                book_options += f'<a href="{html.escape(url)}" target="_blank" rel="noopener">{html.escape(name)}</a>'
+                book_options += f'<option value="{html.escape(url)}">{html.escape(name)}</option>'
         book_select = ""
         if book_options:
-            book_select = ('<details class="book-menu"><summary>🛒 直接訂購</summary>'
-                           '<div class="menu">' + book_options + '</div></details>')
+            book_select = ('<select class="book-select" aria-label="直接訂購" '
+                           'onchange="if(this.value){location.href=this.value;}">'
+                           '<option value="">🛒 直接訂購</option>' + book_options + '</select>')
         items = "".join(room_li(name, v) for name, v in rooms.items())
         nav = f"https://maps.google.com/?q={s['lat']:.6f},{s['lng']:.6f}"
         here = recruits_for_store(s["name"])  # 這家店目前有人招募嗎
