@@ -21,23 +21,23 @@ from urllib.parse import parse_qs, quote, urlparse
 import main as core  # 重用 CLI 的 API 查詢、距離、路程時間邏輯
 
 STYLE = """
-body{font-family:system-ui,"Microsoft JhengHei",sans-serif;margin:0;background:#fff8ee;color:#292524}
+body{font-family:system-ui,"Microsoft JhengHei",sans-serif;margin:0;background:#faf6ef;color:#292524}
 main{max-width:760px;margin:0 auto;padding:20px 16px 48px}
-h1{font-size:22px} form,.card{background:#fffdf8;border:1px solid #f0e4d3;border-radius:14px;padding:16px;margin:14px 0;
+h1{font-size:22px} form,.card{background:#ffffff;border:1px solid #e7ddd0;border-radius:16px;padding:16px;margin:14px 0;
 box-shadow:0 2px 8px rgba(120,72,20,.08)}
 label{display:block;margin:12px 0 4px;font-weight:600}
-input,select,textarea{width:100%;box-sizing:border-box;padding:10px;border:1px solid #e7ddd0;background:#fffcf7;color:#292524;border-radius:8px;font-size:16px;min-width:0;max-width:100%}
+input,select,textarea{width:100%;box-sizing:border-box;padding:10px;border:1px solid #e7ddd0;background:#ffffff;color:#292524;border-radius:8px;font-size:16px;min-width:0;max-width:100%}
 input[type=date]{-webkit-appearance:none;appearance:none;text-align:left}
 .row{display:grid;grid-template-columns:1fr 1fr;gap:12px}
 .time24{display:grid;grid-template-columns:1fr auto 1fr;gap:6px;align-items:center}
 .time24 span{font-weight:700}
-button{width:100%;margin-top:16px;padding:12px;border:0;border-radius:10px;background:#0f766e;
+button{width:100%;margin-top:16px;padding:12px;border:0;border-radius:999px;background:#292524;
 color:#fff;font-size:17px;font-weight:700;cursor:pointer}
 button.ghost{background:#f5ede3;color:#44403c}
 .badge{display:inline-block;background:#fef3c7;color:#92400e;border:1px solid #f59e0b;border-radius:999px;padding:2px 10px;font-weight:700;font-size:14px}
-a.btn{display:inline-block;background:#d97706;color:#fff;border-radius:8px;padding:6px 14px;text-decoration:none;font-weight:700}
+a.btn{display:inline-block;background:#dc2626;color:#fff;border-radius:999px;padding:6px 14px;text-decoration:none;font-weight:700}
 .ok{color:#15803d;font-weight:700} .no{color:#b91c1c;font-weight:700} .unknown{color:#b45309;font-weight:700}
-li{margin:5px 0} a{color:#0f766e} .muted{color:#78716c;font-size:14px}
+li{margin:5px 0} a{color:#292524} .muted{color:#78716c;font-size:14px}
 header{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
 header h1{margin:0}
 .authbar{display:flex;gap:8px;align-items:center;white-space:nowrap;padding-top:2px}
@@ -49,12 +49,12 @@ border-top-color:#fff;border-radius:50%;animation:spin .7s linear infinite;verti
 .modal{display:none;position:fixed;inset:0;background:rgba(41,37,36,.55);z-index:50;
 align-items:flex-start;justify-content:center;padding:48px 16px;box-sizing:border-box}
 .modal.open{display:flex}
-.modal-box{background:#fffdf8;border-radius:14px;padding:20px;width:100%;max-width:380px;
+.modal-box{background:#ffffff;border-radius:16px;padding:20px;width:100%;max-width:380px;
 box-shadow:0 10px 30px rgba(0,0,0,.25);max-height:85vh;overflow:auto}
 .modal-box h2{margin:0 0 4px}
 .tabs{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:12px 0 4px}
 .tabs button{margin:0;background:#f5ede3;color:#44403c}
-.tabs button.active{background:#0f766e;color:#fff}
+.tabs button.active{background:#292524;color:#fff}
 .modal-box form{box-shadow:none;padding:0;margin:0;border:0;background:none}
 .close-x{float:right;background:none;color:#78716c;width:auto;margin:0;padding:0 4px;font-size:22px}
 .toast{display:none;position:fixed;top:24px;left:50%;transform:translateX(-50%);z-index:60;
@@ -62,15 +62,14 @@ background:#292524;color:#fff8ee;padding:12px 28px;border-radius:999px;font-size
 box-shadow:0 8px 24px rgba(0,0,0,.3)}
 .toast.show{display:block}
 .auth-switch{text-align:center;margin:14px 0 2px}
-.book-select{width:100%;height:100%;padding:8px 4px;border:0;border-radius:8px;background:#d97706;
-color:#fff;font-size:15px;font-weight:600;cursor:pointer;text-align:center;text-align-last:center;
+.book-select{width:100%;height:100%;padding:8px 4px;border:1px solid #292524;border-radius:999px;background:#ffffff;font-size:15px;font-weight:600;cursor:pointer;text-align:center;text-align-last:center;
 -webkit-appearance:none;appearance:none}
 .mobile-login{display:none;background:#fff;border:2px solid #d97706;color:#b45309;
 border-radius:8px;padding:4px 12px;text-decoration:none;font-weight:700}
 @media (max-width:700px){.mobile-login{display:block}}
 .recruit-toggle{margin:0}
-.recruit-toggle summary{list-style:none;text-align:center;padding:14px;border-radius:10px;
-background:#0f766e;color:#fff;font-size:18px;font-weight:700;cursor:pointer}
+.recruit-toggle summary{list-style:none;text-align:center;padding:14px;border-radius:999px;
+background:#292524;color:#fff;font-size:18px;font-weight:700;cursor:pointer}
 .recruit-toggle summary::-webkit-details-marker{display:none}
 .recruit-toggle[open] summary{margin-bottom:4px;padding:2px;background:transparent;color:#a8a29e;
 display:flex;align-items:center;justify-content:center;min-height:28px;margin-top:10px}
@@ -81,7 +80,7 @@ display:flex;align-items:center;justify-content:center;min-height:28px;margin-to
 .actions>*{flex:1;text-align:center;white-space:nowrap}
 .actions .btn,.actions .mobile-login{padding:8px 4px;font-size:15px}
 @media (max-width:700px){.actions .btn,.actions .mobile-login,.actions .book-select{font-size:14px}}
-.auth-switch a{color:#0f766e;text-decoration:underline;cursor:pointer;font-weight:700}
+.auth-switch a{color:#dc2626;text-decoration:underline;cursor:pointer;font-weight:700}
 """
 
 PAGE = """<!doctype html><html lang="zh-Hant"><head><meta charset="utf-8">
