@@ -72,7 +72,10 @@ border-radius:8px;padding:4px 12px;text-decoration:none;font-weight:700}
 .recruit-toggle summary{list-style:none;text-align:center;padding:14px;border-radius:10px;
 background:#0f766e;color:#fff;font-size:18px;font-weight:700;cursor:pointer}
 .recruit-toggle summary::-webkit-details-marker{display:none}
-.recruit-toggle[open] summary{margin-bottom:12px}
+.recruit-toggle[open] summary{margin-bottom:12px;padding:6px}
+.recruit-toggle .toggle-icon{display:none;font-size:22px;line-height:1}
+.recruit-toggle[open] .toggle-label{display:none}
+.recruit-toggle[open] .toggle-icon{display:inline-block;transform:rotate(180deg)}
 .actions{display:flex;flex-wrap:nowrap;gap:8px;margin:10px 0 4px}
 .actions>*{flex:1;text-align:center;white-space:nowrap}
 .actions .btn,.actions .mobile-login{padding:8px 4px;font-size:15px}
@@ -599,7 +602,7 @@ def recruit_section(message="", prefill=None, user=None):
 <section id="recruit"><h1>約人招募</h1>
 {message}{hint}
 {my_groups}
-<div class="card"><details class="recruit-toggle"{" open" if store_value else ""}><summary>發起招募</summary>
+<div class="card"><details class="recruit-toggle"{" open" if store_value else ""}><summary><span class="toggle-label">發起招募</span><span class="toggle-icon">⌄</span></summary>
 {create_form}
 <label>招募標題</label><input name="title" maxlength="40" required placeholder="例如：麻將三缺一">
 <label>地點（分店或地點）</label><input name="store" maxlength="40" required value="{store_value}" placeholder="例如：IN FUN新竹店">
