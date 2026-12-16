@@ -72,8 +72,8 @@ border-radius:8px;padding:4px 12px;text-decoration:none;font-weight:700}
 .recruit-toggle summary{list-style:none;text-align:center;padding:14px;border-radius:10px;
 background:#0f766e;color:#fff;font-size:18px;font-weight:700;cursor:pointer}
 .recruit-toggle summary::-webkit-details-marker{display:none}
-.recruit-toggle[open] summary{margin-bottom:4px;padding:2px;background:transparent;color:#0f766e;
-display:flex;align-items:center;justify-content:center;min-height:28px}
+.recruit-toggle[open] summary{margin-bottom:4px;padding:2px;background:transparent;color:#a8a29e;
+display:flex;align-items:center;justify-content:center;min-height:28px;margin-top:10px}
 .recruit-toggle .toggle-icon{display:none;font-size:26px;line-height:1}
 .recruit-toggle[open] .toggle-label{display:none}
 .recruit-toggle[open] .toggle-icon{display:inline-block;transform:rotate(180deg)}
