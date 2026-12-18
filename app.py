@@ -281,7 +281,12 @@ def search(form, user=None):
                            'onchange="if(this.value){location.href=this.value;}">'
                            '<option value="">🛒 直接訂購</option>' + book_options + '</select>')
         items = "".join(room_li(name, v) for name, v in rooms.items())
-        nav = f"https://maps.google.com/?q={s['lat']:.6f},{s['lng']:.6f}"
+        origin_text = (f"{origin[0]:.6f},{origin[1]:.6f}" if form.get("lat")
+                       else form.get("location", ""))
+        nav = ("https://www.google.com/maps/dir/?api=1"
+               f"&origin={quote(origin_text)}"
+               f"&destination={s['lat']:.6f},{s['lng']:.6f}"
+               f"&travelmode={mode}")
         here = recruits_for_store(s["name"])  # 這家店目前有人招募嗎
         badge = ""
         if here:
@@ -293,14 +298,14 @@ def search(form, user=None):
                         f"&start={form.get('start', '19:00')}&hours={hours:g}"
                         + ("" if user else "&login=1") + "#recruit")
         cards.append(
-            (f'<div class="card"><h2>{html.escape(s["name"])}</h2>{badge}<p>{dist}<br>'
+            (f'<div class="card"><h2>{html.escape(s["name"])}</h2>{badge}<p>{dist}　'
+            f'<a href="{nav}" target="_blank" rel="noopener">導航</a><br>'
             f'{html.escape(s["address"])}<br>{status}</p><ul>{items}</ul>')
             + (f'<p style="color:#dc2626;font-weight:800;font-size:17px;margin:8px 0 2px">'
              f'<a href="{core.LOGIN}" target="_blank" rel="noopener" style="color:#dc2626">未登入官網請先登入（登入完切回本頁）</a></p>'
              f'<p class="muted">訂購時開始時間選 {form.get("start", "19:00")}、時長選 {hours:g} 小時即可結帳付款。</p>'
              if any(states) else "")
-            + f'<p><a href="{nav}" target="_blank" rel="noopener">導航</a>　'
-            f'<a href="{core.DETAIL.format(id=s["id"])}" target="_blank" rel="noopener">預約頁</a></p>'
+            + f'<p><a href="{core.DETAIL.format(id=s["id"])}" target="_blank" rel="noopener">預約頁</a></p>'
             + '<div class="actions">' + book_select
             + f'<a class="btn" href="{recruit_link}">在此店招募</a></div></div>')
     return "".join(cards)
