@@ -101,7 +101,8 @@ style="border-radius:10px;vertical-align:-9px;margin-right:8px">三缺一</a></h
 <p class="muted" id="locmsg">{locmsg}</p>
 <label>日期</label><input type="date" name="date" value="{day}" required>
 <div class="row"><div><label>開始</label>{start_select}</div>
-<div><label>幾小</label>{hours_select}</div></div>
+<div><label>幾小</label>{hours_select}</div>
+<div><label>交通</label>{mode_select}</div></div>
 <button type="submit" id="search-btn">查詢空位</button>
 </form>
 {results}
@@ -173,6 +174,14 @@ def hours_select(value="4"):  # 打幾小時：整數下拉選單 1–12
                       for h in range(1, 13))
     return f'<select name="hours" aria-label="打幾小時">{options}</select>'
 
+MODES = [("driving", "開車"), ("transit", "大眾運輸"), ("walking", "走路"), ("bicycling", "腳踏車")]
+
+
+def mode_select(value="driving"):  # 交通方式下拉選單
+    options = "".join(f'<option value="{v}"{" selected" if v == value else ""}>{label}</option>'
+                      for v, label in MODES)
+    return f'<select name="mode" aria-label="交通方式">{options}</select>'
+
 
 _bs_cache = {"at": 0, "text": ""}
 def bs_info():  # BeautifulSoup 解析官網首頁，結果快取 1 小時顯示在頁尾
@@ -196,6 +205,7 @@ def render(results="", form=None, message="", prefill=None, user=None):
         "day": form.get("date") or now_tw.date().isoformat(),
         "start_select": time_select(form.get("start") or now_tw.strftime("%H:%M")),
         "hours_select": hours_select(form.get("hours", "4")),
+        "mode_select": mode_select(form.get("mode", "driving")),
         "results": results, "STYLE": STYLE,
         "account": account_section(user, prefill),
         "recruit": recruit_section(message, prefill, user),
@@ -222,7 +232,10 @@ def search(form, user=None):
     for s in cand:
         s["straight_km"] = core.haversine(origin[0], origin[1], s["lat"], s["lng"])
     cand = sorted(cand, key=lambda s: s["straight_km"])[: max(top, 8)]
-    used_routes = core.fill_routes(origin, cand, "driving")
+    mode = form.get("mode", "driving")
+    if mode not in dict(MODES):
+        mode = "driving"
+    used_routes = core.fill_routes(origin, cand, mode)
     cards = []
     if not used_routes:
         cards.append('<p class="muted">未設定 Google Maps API Key，距離為直線距離。</p>')
@@ -238,7 +251,7 @@ def search(form, user=None):
         except Exception as e:  # API 暫時失敗時顯示原因，不讓整頁掛掉
             rooms, err = {}, f"API 查詢失敗：{e}"
         time.sleep(0.3)
-        dist = (f"路程約 {s['route_km']:.1f} km、預估 {s['route_min']:.0f} 分鐘"
+        dist = (f"{dict(MODES)[mode]}路程約 {s['route_km']:.1f} km、預估 {s['route_min']:.0f} 分鐘"
                 if s.get("route_km") is not None and s.get("route_min") is not None
                 else f"直線距離約 {s['straight_km']:.1f} km")
         states = [v[0] for v in rooms.values() if v[0] is not None]
