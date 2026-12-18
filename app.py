@@ -450,7 +450,7 @@ def logout_user(cookie_header):
 def account_section(user, prefill=None):  # 右上角登入/註冊按鈕＋彈出視窗
     if user:
         return f"""
-<div class="authbar"><span class="who">👋 {html.escape(user['nickname'])}</span>
+<div class="authbar"><span class="who">{html.escape(user['nickname'])}</span>
 <form method="post" action="/logout" style="box-shadow:none;padding:0;margin:0">
 <button type="submit" class="ghost">登出</button></form></div>"""
     next_field = ""
