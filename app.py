@@ -154,7 +154,8 @@ def mode_select(value="driving"):
 def render(results="", form=None, message="", prefill=None, user=None):
     form = form or {}
     now_tw = datetime.now(timezone(timedelta(hours=8)))  # 預設為進入網站當下時間（台灣）
-    esc = lambda key: html.escape(form.get(key, ""), quote=True)
+    def esc(key):
+        return html.escape(form.get(key, ""), quote=True)
     return PAGE.format(
         location=esc("location"),
         lat=esc("lat"),
@@ -221,11 +222,12 @@ def store_card(store, form, user, day, want, mode):
     room_items = book_options = ""
     for room_name, room in rooms.items():
         ok, booked = room[0], room[1]
-        mark = (
-            '<span class="ok">✓</span>'
-            if ok
-            else '<span class="no">✗</span>' if ok is False else '<span class="unknown">？</span>'
-        )
+        if ok:
+            mark = '<span class="ok">✓</span>'
+        elif ok is False:
+            mark = '<span class="no">✗</span>'
+        else:
+            mark = '<span class="unknown">？</span>'
         room_items += f"<li>{html.escape(room_name)}：{mark}"
         if booked:
             room_items += (
@@ -791,7 +793,10 @@ class Handler(BaseHTTPRequestHandler):
         path, user = urlparse(self.path).path, user_from_cookie(self.headers.get("Cookie"))
         try:
             if path in ("/register", "/login"):
-                user, token, err = register_user(form) if path == "/register" else login_user(form)
+                if path == "/register":
+                    user, token, err = register_user(form)
+                else:
+                    user, token, err = login_user(form)
                 if err:
                     return self.redirect_flash(err, "unknown", "/?login=1")
                 nxt = form.get("next", "")

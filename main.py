@@ -39,10 +39,19 @@ def haversine(a, b, c, d):  # 兩座標直線距離 km，免費初篩用
     return 2 * 6371.0088 * math.asin(math.sqrt(h))
 
 
+def parse_time(text):
+    if text == "24:00":
+        return dtime(0, 0)
+    hour, minute = text.split(":")
+    return dtime(int(hour), int(minute))
+
+
 def interval(day, start, end):  # 日期+起訖 -> 區間，結束<=開始視為跨日
-    parse = lambda t: dtime(0, 0) if t == "24:00" else dtime(*map(int, t.split(":")))
-    s, e = datetime.combine(day, parse(start)), datetime.combine(day, parse(end))
-    return s, e + timedelta(days=1) if e <= s else e
+    start_dt = datetime.combine(day, parse_time(start))
+    end_dt = datetime.combine(day, parse_time(end))
+    if end_dt <= start_dt:
+        end_dt = end_dt + timedelta(days=1)
+    return start_dt, end_dt
 
 
 def judge(text, want):  # 判讀包廂是否可預約 -> (True/False/None, 已預約清單)
@@ -70,18 +79,21 @@ def geocode(
     plain = address.removeprefix("台灣").strip()
     no_house = re.sub(r"\d+號.*$", "", plain).strip()
     road = re.sub(r"(路|街|大道)([一二三四五六七八九十]+段)?.*$", r"\1\2", no_house).strip()
-    queries = list(
-        dict.fromkeys(
-            [plain, address, no_house, road] if precise else [no_house, road, plain, address]
-        )
-    )
+    if precise:
+        order = [plain, address, no_house, road]
+    else:
+        order = [no_house, road, plain, address]
+    queries = list(dict.fromkeys(order))
 
     def photon(q):
         r = httpx.get(
             "https://photon.komoot.io/api/", headers=UA, timeout=15, params={"q": q, "limit": 1}
         ).json()
         f = (r.get("features") or [None])[0]
-        return (f["geometry"]["coordinates"][1], f["geometry"]["coordinates"][0]) if f else None
+        if not f:
+            return None
+        coords = f["geometry"]["coordinates"]
+        return coords[1], coords[0]
 
     def arcgis(q):
         r = httpx.get(
@@ -91,7 +103,9 @@ def geocode(
             params={"f": "json", "SingleLine": q, "maxLocations": 1, "sourceCountry": "TWN"},
         ).json()
         c = (r.get("candidates") or [None])[0]
-        return (c["location"]["y"], c["location"]["x"]) if c else None
+        if not c:
+            return None
+        return c["location"]["y"], c["location"]["x"]
 
     def nominatim(q):
         resp = httpx.get(
@@ -101,8 +115,13 @@ def geocode(
             params={"q": q, "format": "json", "limit": 1, "countrycodes": "tw"},
         )
         time.sleep(1.2)  # Nominatim 政策：每秒最多 1 次
-        r = resp.json() if resp.status_code == 200 else []
-        return (float(r[0]["lat"]), float(r[0]["lon"])) if r else None
+        if resp.status_code == 200:
+            r = resp.json()
+        else:
+            r = []
+        if not r:
+            return None
+        return float(r[0]["lat"]), float(r[0]["lon"])
 
     if KEY:
         try:
@@ -239,13 +258,19 @@ def scroll_all(page, rounds=30):  # 捲到底觸發無限捲動載入
             "() => {scrollTo(0, document.body.scrollHeight); return document.body.scrollHeight}"
         )
         page.wait_for_timeout(700)
-        stable, last = (stable + 1 if h == last else 0), h
+        if h == last:
+            stable = stable + 1
+        else:
+            stable = 0
+        last = h
         if stable >= 2:
             break
 
 
 def load_stores():
-    return json.loads(CACHE.read_text(encoding="utf-8")) if CACHE.exists() else []
+    if not CACHE.exists():
+        return []
+    return json.loads(CACHE.read_text(encoding="utf-8"))
 
 
 def to_float(v):  # API 座標可能是 "null " 字串，轉不了就當沒有
@@ -531,7 +556,9 @@ def check_store(ctx, store, day, want):  # 查一家店包廂狀態 -> (rooms, e
                 f"  [除錯] {store['name']} 停在 {page.url}\n  [除錯] " + " | ".join(lines)[:2000],
                 file=sys.stderr,
             )
-        return (rooms, "") if rooms else ({}, "沒辨識到包廂資訊，請人工確認")
+        if rooms:
+            return rooms, ""
+        return {}, "沒辨識到包廂資訊，請人工確認"
     except Exception as e:
         return {}, f"查詢失敗：{e}"
     finally:
@@ -607,37 +634,46 @@ def report(results, day, start, end, used_routes):
         print("（未用 Google Routes API，距離為直線距離；設定 Key 後顯示路程時間）")
     print("=" * 60)
     for rank, (s, rooms, err) in enumerate(results, 1):
-        bits = [f"路程約 {s['route_km']:.1f} km"] if s.get("route_km") is not None else []
-        bits += [f"預估 {s['route_min']:.0f} 分鐘"] if s.get("route_min") is not None else []
-        bits += (
-            [f"直線距離約 {s['straight_km']:.1f} km"]
-            if s.get("straight_km") is not None and s.get("route_km") is None
-            else []
-        )
+        bits = []
+        if s.get("route_km") is not None:
+            bits.append(f"路程約 {s['route_km']:.1f} km")
+        if s.get("route_min") is not None:
+            bits.append(f"預估 {s['route_min']:.0f} 分鐘")
+        if s.get("straight_km") is not None and s.get("route_km") is None:
+            bits.append(f"直線距離約 {s['straight_km']:.1f} km")
         states = [v[0] for v in rooms.values() if v[0] is not None]
         print(f"{rank}. {s['name']}\n   {'、'.join(bits)}\n   地址：{s['address']}")
-        print(
-            "   狀態："
-            + (
-                f"無法查詢 — {err}"
-                if err
-                else (
-                    "✓ 有可預約包廂"
-                    if any(states)
-                    else "✗ 該時段皆已被預約" if states else "？ 無法判讀，請人工確認"
-                )
-            )
-        )
+        if err:
+            status = f"無法查詢 — {err}"
+        elif any(states):
+            status = "✓ 有可預約包廂"
+        elif states:
+            status = "✗ 該時段皆已被預約"
+        else:
+            status = "？ 無法判讀，請人工確認"
+        print(f"   狀態：{status}")
         for name, (ok, booked, *_) in rooms.items():
-            mark = "✓ 可預約" if ok else "✗ 已被預約" if ok is False else "？ 待確認"
-            print(f"     - {name}：{mark}" + (f"（已預約：{', '.join(booked)}）" if booked else ""))
-        nav = (
-            f"https://maps.google.com/?q={s['lat']:.6f},{s['lng']:.6f}"
-            if s.get("lat")
-            else f"https://maps.google.com/?q={quote_plus(s['name'] + ' ' + s['address'])}"
-        )
+            if ok:
+                mark = "✓ 可預約"
+            elif ok is False:
+                mark = "✗ 已被預約"
+            else:
+                mark = "？ 待確認"
+            line = f"     - {name}：{mark}"
+            if booked:
+                line = line + f"（已預約：{', '.join(booked)}）"
+            print(line)
+        if s.get("lat"):
+            nav = f"https://maps.google.com/?q={s['lat']:.6f},{s['lng']:.6f}"
+        else:
+            nav = f"https://maps.google.com/?q={quote_plus(s['name'] + ' ' + s['address'])}"
         print(f"   導航：{nav}")
-        print(f"   預約頁：{DETAIL.format(id=s['id']) if s.get('id') else BASE}\n" + "-" * 60)
+        if s.get("id"):
+            detail_url = DETAIL.format(id=s["id"])
+        else:
+            detail_url = BASE
+        print(f"   預約頁：{detail_url}")
+        print("-" * 60)
 
 
 def search(a):
@@ -651,11 +687,12 @@ def search(a):
         if not targets:
             return print(f"找不到名稱含「{a.store}」的已營業分店")
     else:  # 模式一：依距離推薦（Haversine 初篩 -> Routes API 排序）
-        origin = (
-            (a.lat, a.lng)
-            if a.lat is not None
-            else geocode(f"台灣 {a.location}", precise=True) if a.location else None
-        )
+        if a.lat is not None:
+            origin = (a.lat, a.lng)
+        elif a.location:
+            origin = geocode(f"台灣 {a.location}", precise=True)
+        else:
+            origin = None
         if not origin:
             return print("請提供 --location、--lat/--lng 或 --store；定位失敗請給完整地址")
         print(f"你的位置：{origin[0]:.5f}, {origin[1]:.5f}")

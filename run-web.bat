@@ -15,10 +15,10 @@ if not exist .venv\Scripts\python.exe (
   exit /b 1
 )
 
-.venv\Scripts\python.exe -c "import httpx, bs4" 2>nul
+.venv\Scripts\python.exe -c "import httpx, bs4, playwright" 2>nul
 if errorlevel 1 (
-  echo 第一次執行：安裝需要的套件 httpx、beautifulsoup4 ...
-  .venv\Scripts\python.exe -m pip install httpx beautifulsoup4
+  echo 第一次執行：安裝需要的套件（httpx、beautifulsoup4、playwright） ...
+  .venv\Scripts\python.exe -m pip install -r requirements.txt
   if errorlevel 1 (
     echo [錯誤] 套件安裝失敗，請確認網路後再雙擊一次。
     pause
