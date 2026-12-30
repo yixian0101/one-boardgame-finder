@@ -193,11 +193,12 @@ def store_card(store, form, user, day, want, mode):
         dist = f"{dict(MODES)[mode]}路程約 {store['route_km']:.1f} km、預估 {store['route_min']:.0f} 分鐘"
     else:
         dist = f"直線距離約 {store['straight_km']:.1f} km"
-    origin_text = (
-        f"{float(form['lat']):.6f},{float(form['lng']):.6f}"
-        if form.get("lat")
-        else form.get("location", "")
-    )
+    if form.get("location"):
+        origin_text = form["location"]
+    elif form.get("lat") and form.get("lng"):
+        origin_text = f"{float(form['lat']):.6f},{float(form['lng']):.6f}"
+    else:
+        origin_text = ""
     nav = (
         "https://www.google.com/maps/dir/?api=1"
         f"&origin={quote(origin_text)}&destination={store['lat']:.6f},{store['lng']:.6f}"
