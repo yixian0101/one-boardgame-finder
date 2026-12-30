@@ -3,8 +3,12 @@ services:
     name: one-boardgame-finder
     runtime: python
     plan: free
-    buildCommand: pip install httpx beautifulsoup4
+    buildCommand: pip install -r requirements.txt
     startCommand: python app.py
     envVars:
       - key: GOOGLE_MAPS_API_KEY
+        sync: false
+      - key: SUPABASE_URL
+        sync: false
+      - key: SUPABASE_SERVICE_KEY
         sync: false

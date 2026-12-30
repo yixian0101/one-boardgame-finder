@@ -4,88 +4,59 @@
 並逐店查核包廂在該時段是否可預約，最後依距離由近到遠輸出報告
 （含可用包廂、已預約時段、Google Maps 導航連結）。
 
-## 先知道一件事（2026-12-14 實測）
+## 前言
 
 ONE桌遊網站（https://one.onegame.tw/#/）是手機版 SPA，網頁上點分店
 會跳「請登入會員」；但它背後的公開 API 可以直接查詢：
 
 - `www.onegame.tw/api/index/storesList`：全台分店，含官方經緯度。
-- `www.onegame.tw/api/index/getRoom?store_id=..&date=YYYY-MM-DD`：
+- `www.onegame.tw/api/index/getRoom?store_id=..&date=2026/12/19`：
   指定日期的包廂清單與已預約時段（`room[].times`）。
 
 所以本程式**找分店和查空位都不需要登入、不用開瀏覽器**，幾秒完成；
-`login` + 瀏覽器查詢保留為 API 失效時的後備。實際預約仍請到官方網站
+瀏覽器查詢保留為 API 失效時的後備。實際預約仍請到官方網站
 或 App 完成，本程式只查詢、不訂位。
 - 首頁營業時間普遍顯示 `00:00-00:00`，看起來是預設值，程式不會拿它
   當真實營業時間判讀。
 - 籌備中分店靠店名後綴「（籌備中）」辨識，查詢時自動排除。
 
-## 安裝（只需做一次）
+## 安裝
 
-需要 Python 3.11 以上。在專案資料夾開啟終端機：
+需要 Python 3.11 以上。在專案資料夾開啟終端機，安裝套件：
 
-Windows（PowerShell / CMD；若 `playwright` 指令找不到，代表虛擬環境沒啟用，請用下面 `python -m playwright` 的寫法，並確認提示字元前方有 `(.venv)`）：
-
-```bat
-py -m venv .venv
-.venv\Scripts\activate
+```
 python -m pip install -r requirements.txt
-python -m playwright install chromium
 ```
 
-macOS / Linux：
-
-```bash
-python3 -m venv .venv
-source .venv/bin/activate
-python -m pip install -r requirements.txt
-python -m playwright install chromium
-```
 
 ## 操作流程
 
-### 步驟 0：先跑離線示範，確認程式正常（免網路、免登入）
+在專案資料夾開啟終端機，執行：
 
-```bash
-python main.py demo --date 2026-12-19 --start 19:00 --end 23:00 --top 3
+```
+python main.py
 ```
 
-用示範資料跑完整條邏輯：Haversine 距離初篩 → 排除籌備中 →
-時段衝突判讀。適合課堂展示演算法。
+程式會依序詢問，直接打字回答（後三項按 Enter 用預設）：
 
-### 步驟 1：擷取全台分店清單並快取座標（第一次與分店異動時）
-
-```bash
-python main.py update-stores
+```
+location: 新竹火車站
+date: 2026/12/19
+start: 19:00
+end: 23:00
+交通方式：1 開車 2 大眾運輸 3 走路 4 腳踏車
+請輸入數字 (按 Enter ): 1
 ```
 
-程式直接打 `storesList` API 分頁抓全台分店（實測 116 家，含官方座標），
-存到 `stores.json`，幾秒完成，不需逐店地址定位。
-
-### 步驟 2：只找最近分店（不需登入）
-
-```bash
-python main.py search --location "新竹火車站" --date 2026-12-19 --start 19:00 --end 23:00 --top 5 --no-check
-```
-
-`--location` 可填地址或地標；也可以用 `--lat 24.8016 --lng 120.9715`
-直接給座標，或用 `--store "逢甲"` 以店名關鍵字指定分店。
-
-### 步驟 3：登入一次（選配，API 失效時的瀏覽器後備）
-
-```bash
-python main.py login
-```
-
-會開啟瀏覽器視窗並停在官方登入頁，你手動輸入會員帳密登入，
-完成後回到終端機按 Enter。登入狀態存在 `auth_state.json`，
-**這個檔案等同登入憑證，不要分享給任何人，也不要上傳到 GitHub**。
-
-### 步驟 4：完整查詢（最近分店 + 包廂空位）
-
-```bash
-python main.py search --location "逢甲夜市" --date 2026-12-19 --start 19:00 --end 23:00 --top 5
-```
+- `location` 可填地址或地標。
+- `date` 可打 `2026/12/19` 或 `2026-12-19`，按 Enter 用今天。
+- `start`、`end` 按 Enter 用預設 19:00、23:00；結束時間小於開始
+  時間視為跨日，例如 start 打 22:00、end 打 02:00。
+- 有設定 Google Maps API key 時，會再問交通方式：
+  1 開車、2 大眾運輸、3 走路、4 腳踏車，按 Enter 用開車；
+  沒有 key 不會問，距離用直線距離排序。
+- 分店清單已附在 `stores.json`（全台 100 多家，含官方座標），
+  查詢直接讀這份算距離，不需另外抓取。
 
 輸出範例（格式示意）：
 
@@ -103,25 +74,9 @@ python main.py search --location "逢甲夜市" --date 2026-12-19 --start 19:00 
 ------------------------------------------------------------
 ```
 
-其他常用參數：`--mode walking|bicycling|transit|driving`（交通方式）、
-`--update`（查詢前先更新分店）、`--output result.json`（結果另存 JSON）、
-`--headed`（顯示瀏覽器畫面除錯）。結束時間小於開始時間視為跨日，
-例如 `--start 22:00 --end 02:00`。
+主程式 `main.py` 逐店依序查詢，避免對平台造成流量壓力。
 
-### 步驟 5（需要時）：記錄網站實際 API
-
-```bash
-python main.py inspect --headed
-```
-
-手動操作「登入 -> 點分店 -> 選日期看包廂」後按 Enter，程式把攔截到的
-JSON API 請求寫入 `api_dump.jsonl`，之後可依此把爬蟲改寫成方案 A
-（直接呼叫 API）。注意該檔案可能含帳號相關回應，分享前先檢查內容。
-
-主程式 `main.py` 控制在 600 行內（597 行），逐店依序查詢、每店間隔
-0.8 秒，避免對平台造成流量壓力。
-
-## Google Maps API Key（選配，建議設定）
+## Google Maps API Key
 
 沒有 Key 也能跑：地址定位改用免費 OpenStreetMap Nominatim，
 距離排序只用直線距離。有 Key 才能用 Google Geocoding（定位較準）
@@ -131,45 +86,34 @@ JSON API 請求寫入 `api_dump.jsonl`，之後可依此把爬蟲改寫成方案
 
 1. 到 Google Cloud Console 建立專案，啟用 **Geocoding API** 與 **Routes API**。
 2. 建立 API Key，並限制只能呼叫這兩個 API（避免外洩被盜用）。
-3. 在專案資料夾把 `.env.example` 複製改名為 `.env`，填入
-   `GOOGLE_MAPS_API_KEY=你的Key`。
+3. 在專案資料夾打開 `.env`，把 YOUR_API_KEY_HERE 換成你的金鑰。
 4. 在 Google Cloud Console 設定每日配額上限與預算警示，避免費用超支。
 
 成本優化（已內建）：分店座標用官方 API 資料快取，不需付費定位；
 每次查詢先用免費 Haversine 公式初篩最近 5–8 家，
 只對候選店呼叫 Routes API，API 呼叫量大幅降低。
 
-## 程式架構（對應企劃書）
+## 程式架構
 
 | 企劃書模組 | 實作位置（main.py） |
 |---|---|
 | 智慧定位與最近分店搜尋 | `geocode()`、`haversine()`、`fill_routes()` |
 | 地址清洗（補縣市） | `clean_address()` |
 | 分店清單爬蟲 + 座標快取 | `update_stores()`、`load_stores()` |
-| API 逆向攔截（方案 A 調研） | `capture_json()`、`stores_from_json()`、`rooms_from()` |
 | 無頭瀏覽器自動化（方案 B） | Playwright：`update_stores()`、`check_store()` |
 | 預約衝突判讀 | `interval()`、`judge()` |
-| 登入狀態持久化 | `login` 指令 + `auth_state.json`（Playwright storage_state） |
-| 流量禮貌 | 逐店依序查詢、每店間隔 0.8 秒 |
+| 登入狀態持久化 | `auth_state.json`（Playwright storage_state） |
+| 流量禮貌 | 逐店依序查詢 |
 
 判讀原則：頁面沒有顯示時段資訊時，狀態一律回報「？ 待確認」，
 不會假裝有空位；最終預約前請以官方頁面顯示為準。
 
-## 測試
-
-```bash
-python -m unittest test_main -v
-```
-
-離線測試涵蓋時段衝突（含跨日、端點相接）、距離計算、籌備中排除、
-地址清洗、首頁文字解析與 API JSON 分店辨識，不需要網路。
 
 ## 疑難排解
 
-- `BrowserType.launch: spawn UNKNOWN`：Playwright 下載的 Chromium
-  無法啟動，常見於防毒攔截或下載不完整。程式會自動改用電腦已安裝的
-  Chrome、Edge；若仍失敗，執行
-  `python -m playwright install --force chromium` 重新下載後再試。
+- 瀏覽器備援（選配）：平常查詢走 API 不需要。想用備援，
+  先執行 `python -m pip install playwright`，程式會自動用電腦已安裝的
+  Chrome 或 Edge，不需要另外下載瀏覽器。
 
 ## 已知限制
 
@@ -178,14 +122,13 @@ python -m unittest test_main -v
   程式以「攔截 JSON 通用辨識 + 頁面文字解析」雙軌處理，
   若某店回報無法辨識，需依登入後實際頁面/API 欄位微調解析。
 - 日期點選以常見格式（`2026-12-19`、`12月19日`、`12/19`）嘗試；
-  若網站日期選擇器不同，查詢結果可能對應到頁面預設日期，請用
-  `--headed` 目視確認一次。
-- 網站改版可能使解析失效；`update-stores` 與解析函式是修復入口。
+  若網站日期選擇器不同，查詢結果可能對應到頁面預設日期，請目視確認一次。
+- 網站改版可能使解析失效；`update_stores()` 與解析函式是修復入口。
 
 ## 使用倫理
 
 僅供個人查詢與學術/技術研究：不實作自動搶訂、惡意佔位；
-逐店依序查詢、請求間隔 0.8 秒，避免影響平台正常營運；
+逐店依序查詢，避免影響平台正常營運；
 請遵守 Google Maps Platform 服務條款與 ONE桌遊平台規範。
 
 包廂空位主要用官方公開 API（`storesList`/`getRoom`）查詢；API 判讀不到時，
@@ -194,25 +137,19 @@ python -m unittest test_main -v
 
 ## 網站版（app.py）
 
-先在本機跑（Windows 最簡單）：解壓縮後直接雙擊專案資料夾裡的
-`run-web.bat`。它會自動建立 `.venv`、安裝 `httpx`、`beautifulsoup4`、啟動網站並開啟
-瀏覽器，不用自己打指令。要停止網站，在它開的視窗按 `Ctrl+C`
-或直接關閉視窗。
+先安裝套件（見上方「安裝」），再執行：
 
-也可以手動執行：
-
-```powershell
-.\.venv\Scripts\python.exe app.py
+```
+python app.py
 ```
 
-瀏覽器開 `http://localhost:8000`，就能用表單或目前定位查詢。
+打開 Chrome，網址列輸入 `http://localhost:8000`，就能用表單或目前定位查詢。
 
 部署成公開網站（Render 免費方案）：
 
 1. 把專案推到 GitHub（`.env`、`auth_state.json`、`api_dump.jsonl` 不要上傳）。
-2. 到 Render 選 New → Blueprint，連接該 GitHub repo；專案內的
-   `render.yaml` 已設定 Build Command `pip install httpx beautifulsoup4`、
-   Start Command `python app.py`。
+2. 到 Render 選 New → Blueprint，連接該 GitHub repo；Build Command 設定 `pip install httpx beautifulsoup4`、
+   Start Command 設定 `python app.py`。
 3. 若要用 Google 路程時間，在 Render 的 Environment 設定
    `GOOGLE_MAPS_API_KEY`（不要寫進程式碼或 GitHub）。
 4. 部署完成後 Render 會給一個 `https://...onrender.com` 網址。
@@ -225,13 +162,30 @@ python -m unittest test_main -v
 每家店旁有「在此店招募」按鈕（自動填好店名與查詢時段）；該店有人
 招募中時，店名下方會顯示「本店有人招募中」標示。
 
-- 發起招募：填標題（例如「麻將三缺一」）、地點、日期時段、還缺幾人、主揪暱稱。
-  發起後會給一組管理碼，取消招募時要用，請記下來。
-- 加入：別人看到招募後填暱稱按「加入這一團」，人數滿了會自動顯示已滿團，
-  之後的人不能再加入。
+- 發起招募：先註冊登入，填標題（例如「麻將三缺一」）、地點、日期時段、還缺幾人。
+  只有主揪本人可以取消自己發起的招募。
+- 加入：登入後按「加入」，人數滿了該團會從列表消失，之後的人不能再加入。
 - 資料存在同資料夾的 `recruits.json`（可用環境變數 `RECRUIT_DB` 改路徑）。
 
 注意：本機跑的時候只有你自己看得到；要讓別人連進來加入，必須把網站
 部署到公開網址（例如 Render）。Render 免費方案的檔案系統是暫時的，
 重新部署或休眠喚醒後 `recruits.json` 可能消失；正式多人使用建議改接
 資料庫（例如 Render Postgres 或 Supabase 免費方案）。
+
+## 快速開始
+
+環境：Windows、Python 3.11 以上。
+
+1. 解壓縮後在資料夾開啟終端機，安裝套件：`python -m pip install -r requirements.txt`，再執行 `python app.py`，打開 Chrome 在網址列輸入 http://localhost:8000。
+2. 終端機查詢：在資料夾開啟終端機，執行 `python main.py`，依序輸入 location / date / start / end（後三者可按 Enter 用預設）。
+
+## API Key
+
+- Google Maps API Key：沒有 Key 時，地址定位改用免費服務（Photon / ArcGIS / Nominatim），距離只算直線；有 Key 才能用 Google Geocoding 定位並以 Routes API 算實際路程與交通時間。要使用自己的 Key：到 Google Cloud Console 建立專案、啟用 Geocoding API 與 Routes API、建立 API 金鑰，然後打開資料夾裡的 `.env`，把 `YOUR_API_KEY_HERE` 換成你的金鑰。
+- Supabase（網站帳號與招募資料的雲端儲存）：本機執行不需要設定，沒設定時自動改存本機檔案（users.json / recruits.json）。線上部署版才有設定 `SUPABASE_URL` 與 `SUPABASE_SERVICE_KEY` 環境變數，本繳交包不含任何金鑰。
+
+## JSON 資料檔
+
+- `stores.json`：全台分店清單快取（id、name、address、lat、lng、preparing、category），共 100 多家，查詢時直接讀這份算距離；分店異動時程式的 `update_stores()` 可從官方 API 重新抓最新清單覆蓋。
+- `users.json` / `recruits.json`：網站帳號與招募資料，本機執行時自動產生；線上版改存 Supabase。
+- `auth_state.json`（官網登入狀態）含登入資訊，不附在繳交包裡。

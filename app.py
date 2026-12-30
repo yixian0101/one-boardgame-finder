@@ -1,13 +1,17 @@
-"""三缺一：ONE桌遊查詢網站。python app.py 後開 http://localhost:8000
-部署到 Render 時用環境變數 PORT 指定埠號；金鑰都放環境變數，不要寫進程式碼。"""
-
 import hashlib, hmac, html, json, os, secrets, threading, time, urllib.request
 from datetime import date, datetime, timedelta, timezone
 from http.cookies import SimpleCookie
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, quote, unquote, urlparse
-import main as core  # 重用 main.py 的 API 查詢、距離、路程時間邏輯
+import main as core
+
+
+def safe_date(value, fallback):
+    try:
+        return date.fromisoformat(str(value)).isoformat()
+    except (TypeError, ValueError):
+        return fallback
 
 STYLE = """
 body { font-family: system-ui, "Microsoft JhengHei", sans-serif; margin: 0; background: #faf6ef; color: #292524; }
@@ -85,7 +89,7 @@ function locate(){{
   navigator.geolocation.getCurrentPosition(function(p){{
     document.getElementById('lat').value=p.coords.latitude;
     document.getElementById('lng').value=p.coords.longitude;
-    msg.textContent='已取得目前定位，查詢時會優先使用';
+    msg.textContent='已取得目前定位，沒輸入地址時會使用';
   }},function(e){{
     if(e.code===1) msg.textContent='';
     else if(e.code===3) msg.textContent='定位逾時，請再按一次「用目前定位」，或改輸入地址或地標';
@@ -114,14 +118,14 @@ if(new URLSearchParams(location.search).get('login')==='1'){{openAuth('login'); 
 </script></main></body></html>"""
 
 
-def make_options(pairs, current):  # [(值, 顯示文字), ...] 做成 option 們，current 預選
+def make_options(pairs, current):
     return "".join(
         f'<option value="{v}"{" selected" if str(v) == str(current) else ""}>{label}</option>'
         for v, label in pairs
     )
 
 
-def time_select(value="19:00"):  # 24 小時制：時 00-23、分 00/10/.../50
+def time_select(value="19:00"):
     try:
         hour, minute = (int(x) for x in str(value).split(":")[:2])
     except ValueError:
@@ -153,15 +157,15 @@ def mode_select(value="driving"):
 
 def render(results="", form=None, message="", prefill=None, user=None):
     form = form or {}
-    now_tw = datetime.now(timezone(timedelta(hours=8)))  # 預設為進入網站當下時間（台灣）
+    now_tw = datetime.now(timezone(timedelta(hours=8)))
     def esc(key):
         return html.escape(form.get(key, ""), quote=True)
     return PAGE.format(
         location=esc("location"),
         lat=esc("lat"),
         lng=esc("lng"),
-        locmsg="已取得目前定位，查詢時會優先使用" if form.get("lat") else "",
-        day=form.get("date") or now_tw.date().isoformat(),
+        locmsg="已取得目前定位，沒輸入地址時會使用" if form.get("lat") and not form.get("location") else "",
+        day=safe_date(form.get("date"), now_tw.date().isoformat()),
         start_select=time_select(form.get("start") or now_tw.strftime("%H:%M")),
         hours_select=hours_select(form.get("hours", "4")),
         mode_select=mode_select(form.get("mode", "driving")),
@@ -173,10 +177,9 @@ def render(results="", form=None, message="", prefill=None, user=None):
 
 
 def store_card(store, form, user, day, want, mode):
-    # 一家店的卡片：距離+導航、地址、包廂空位、訂購下拉、在此店招募
     name = html.escape(store["name"])
     closed_words = ("暫停營業", "內部整修", "整修", "裝修", "停業", "休業", "籌備中")
-    if any(word in store["name"] for word in closed_words):  # 整修中的店只顯示基本資訊
+    if any(word in store["name"] for word in closed_words):
         return (
             f'<div class="card"><h2>{name}</h2><p>直線距離約 {store["straight_km"]:.1f} km<br>'
             f'{html.escape(store["address"])}</p></div>'
@@ -184,13 +187,12 @@ def store_card(store, form, user, day, want, mode):
     try:
         rooms, err = core.check_store_api(store, day, want)
     except Exception as e:
-        rooms, err = {}, f"API 查詢失敗：{e}"  # API 失敗不讓整頁掛掉
+        rooms, err = {}, f"API 查詢失敗：{e}"
     time.sleep(0.3)
     if store.get("route_km") is not None and store.get("route_min") is not None:
         dist = f"{dict(MODES)[mode]}路程約 {store['route_km']:.1f} km、預估 {store['route_min']:.0f} 分鐘"
     else:
         dist = f"直線距離約 {store['straight_km']:.1f} km"
-    # 導航：開 Google Maps 路線，起點是輸入位置或定位、終點是這家店
     origin_text = (
         f"{float(form['lat']):.6f},{float(form['lng']):.6f}"
         if form.get("lat")
@@ -210,7 +212,7 @@ def store_card(store, form, user, day, want, mode):
         status = '<span class="no">✗ 該時段皆已被預約</span>'
     else:
         status = '<span class="unknown">？ 無法判讀，請人工確認</span>'
-    badge, here = "", recruits_for_store(store["name"])  # 這家店有人招募中就掛徽章
+    badge, here = "", recruits_for_store(store["name"])
     if here:
         titles = "、".join(html.escape(r["title"]) for r in here[:3])
         badge = (
@@ -234,14 +236,14 @@ def store_card(store, form, user, day, want, mode):
                 f'<br><span class="muted">已被預約（{html.escape(", ".join(booked))}）</span>'
             )
         room_items += "</li>"
-        if ok and len(room) > 2 and room[2]:  # 有空位的包廂放進直接訂購下拉
+        if ok and len(room) > 2 and room[2]:
             url = (
                 core.BOOK.format(room=room[2], store=store["id"], date=day.isoformat())
                 + f"&start={quote(start)}&hours={hours:g}"
             )
             book_options += f'<option value="{html.escape(url)}">{html.escape(room_name)}</option>'
     book_select = ""
-    if book_options:  # 有空位才顯示直接訂購下拉
+    if book_options:
         book_select = (
             '<select class="book-select" aria-label="直接訂購" '
             'onchange="if(this.value){location.href=this.value;}">'
@@ -271,21 +273,19 @@ def store_card(store, form, user, day, want, mode):
 
 
 def search(form, user=None):
-    # 查最近 5 家店在指定時段的包廂空位，回傳卡片 HTML
     day = date.fromisoformat(form["date"])
     hours = max(1, min(12, round(float(form.get("hours", 4)))))
     start_dt = datetime.combine(day, datetime.strptime(form["start"], "%H:%M").time())
     want = (start_dt, start_dt + timedelta(hours=hours))
     stores = core.load_stores() or core.update_stores()
-    if form.get("lat") and form.get("lng"):
-        origin = (float(form["lat"]), float(form["lng"]))
-    elif form.get("location"):
+    if form.get("location"):
         origin = core.geocode(f"台灣 {form['location']}", precise=True)
+    elif form.get("lat") and form.get("lng"):
+        origin = (float(form["lat"]), float(form["lng"]))
     else:
         return '<div class="card"><p class="unknown">請輸入位置，或按「用目前定位」。</p></div>'
     if not origin:
         return '<div class="card"><p class="unknown">定位失敗，請給完整地址或地標。</p></div>'
-    # 先用直線距離挑最近 8 家，再用 Google 算路程時間，最後顯示最近 5 家
     candidates = [dict(s) for s in stores if not s["preparing"] and s["lat"] is not None]
     for s in candidates:
         s["straight_km"] = core.haversine(origin[0], origin[1], s["lat"], s["lng"])
@@ -300,18 +300,19 @@ def search(form, user=None):
     return "".join(cards)
 
 
-# ---------- 資料儲存 ----------
-# 有設定 SUPABASE_URL 和 SUPABASE_SERVICE_KEY 就存 Supabase 的 app_kv 表，
-# 重新部署後帳號和招募不會消失；沒設定或連不上就用本機 JSON 檔案。
 SUPABASE_URL = os.getenv("SUPABASE_URL", "").rstrip("/")
 SUPABASE_KEY = os.getenv("SUPABASE_SERVICE_KEY", "")
 USER_DB = Path(os.getenv("USER_DB", Path(__file__).with_name("users.json")))
 RECRUIT_DB = Path(os.getenv("RECRUIT_DB", Path(__file__).with_name("recruits.json")))
-_lock = threading.Lock()  # 同時有人寫入時排隊，避免資料互相蓋掉
+_lock = threading.Lock()
+
+
+def supabase_configured():
+    return bool(SUPABASE_URL and SUPABASE_KEY)
 
 
 def supabase_request(method, key, value=None):
-    if not (SUPABASE_URL and SUPABASE_KEY):
+    if not supabase_configured():
         return None
     url = f"{SUPABASE_URL}/rest/v1/app_kv"
     headers = {"apikey": SUPABASE_KEY, "Authorization": f"Bearer {SUPABASE_KEY}"}
@@ -326,15 +327,19 @@ def supabase_request(method, key, value=None):
     try:
         with urllib.request.urlopen(req, timeout=10) as resp:
             text = resp.read().decode("utf-8")
-        return json.loads(text) if text else True  # POST 成功時回應是空的
+        return json.loads(text) if text else True
     except Exception:
-        return None
+        raise RuntimeError("資料庫連線失敗，請稍後再試。")
 
 
 def load_data(key, path, default):
-    rows = supabase_request("GET", key)
-    if rows and isinstance(rows[0]["value"], type(default)):
-        return rows[0]["value"]
+    if supabase_configured():
+        rows = supabase_request("GET", key)
+        if rows == []:
+            return default
+        if rows and isinstance(rows[0].get("value"), type(default)):
+            return rows[0]["value"]
+        raise RuntimeError("資料庫回應異常，請稍後再試。")
     try:
         return json.loads(path.read_text(encoding="utf-8"))
     except (OSError, ValueError):
@@ -342,12 +347,12 @@ def load_data(key, path, default):
 
 
 def save_data(key, path, data):
-    if supabase_request("POST", key, data) is None:  # Supabase 沒設定或失敗就寫本機檔案
-        path.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
+    if supabase_configured():
+        supabase_request("POST", key, data)
+        return
+    path.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
 
 
-# ---------- 帳號（暱稱＋帳號＋密碼） ----------
-# 密碼只存加鹽雜湊；登入狀態用隨機 token 放 cookie，伺服器只存 token 的雜湊。
 SESSION_DAYS = 30
 
 
@@ -409,7 +414,6 @@ def login_user(form):
 
 
 def session_key(cookie_header):
-    # 從 cookie 拿 session token，回傳它在資料裡的雜湊 key
     if not cookie_header:
         return None
     cookie = SimpleCookie()
@@ -444,13 +448,12 @@ def logout_user(cookie_header):
 
 
 def account_section(user, prefill=None):
-    # 右上角：登入後顯示暱稱+登出；未登入顯示登入/註冊按鈕和彈出視窗
     if user:
         return f"""
 <div class="authbar"><span class="who">{html.escape(user['nickname'])}</span>
 <form method="post" action="/logout" style="box-shadow:none;padding:0;margin:0">
 <button type="submit" class="ghost">登出</button></form></div>"""
-    next_field = ""  # 從店家卡片點「在此店招募」過來時，登入後回到預填好的表單
+    next_field = ""
     if prefill and prefill.get("store"):
         nxt = (
             "/?store="
@@ -484,12 +487,11 @@ def account_section(user, prefill=None):
 </div></div>"""
 
 
-# ---------- 約人招募 ----------
 def load_recruits():
     return load_data("recruits", RECRUIT_DB, [])
 
 
-def member_name(m):  # joined 新格式是 dict，舊資料是暱稱字串
+def member_name(m):
     return m["nickname"] if isinstance(m, dict) else m
 
 
@@ -498,7 +500,6 @@ def member_account(m):
 
 
 def recruits_for_store(store_name):
-    # 未過期、未滿團、且地點對得上這家店的招募（給店家卡片掛徽章）
     key = "".join(c for c in store_name if c.isalnum()).lower()
     result = []
     for r in load_recruits():
@@ -553,9 +554,9 @@ def recruit_section(message="", prefill=None, user=None):
         [r for r in load_recruits() if r["date"] >= date.today().isoformat()],
         key=lambda r: (r["date"], r["start"]),
     )
-    cards = [recruit_card(r, user) for r in items if len(r["joined"]) < r["need"]]  # 滿團從列表消失
+    cards = [recruit_card(r, user) for r in items if len(r["joined"]) < r["need"]]
     pre = prefill or {}
-    day_value = pre.get("date") or (date.today() + timedelta(days=1)).isoformat()
+    day_value = safe_date(pre.get("date"), (date.today() + timedelta(days=1)).isoformat())
     store_value = html.escape(pre.get("store", ""), quote=True)
     hint = (
         f'<p class="ok">已幫你填好「{store_value}」與查詢時段，填標題就能發起。</p>'
@@ -563,7 +564,7 @@ def recruit_section(message="", prefill=None, user=None):
         else ""
     )
     my_groups = ""
-    if user:  # 我的團：我發起或加入的，滿團的也留在這裡
+    if user:
         mine = []
         for r in items:
             if r.get("host_account") == user["account"]:
@@ -591,7 +592,7 @@ def recruit_section(message="", prefill=None, user=None):
             "<b>先登入或註冊</b></a>，就能發起招募；查詢包廂不用登入。</p></div>"
             '<form method="post" action="/recruit" style="display:none">'
         )
-    open_attr = " open" if store_value else ""  # 預填過來時自動展開，否則先收合
+    open_attr = " open" if store_value else ""
     return f"""
 <section id="recruit"><h1>約人招募</h1>{message}{hint}{my_groups}
 <div class="card"><details class="recruit-toggle"{open_attr}>
@@ -609,7 +610,6 @@ def recruit_section(message="", prefill=None, user=None):
 </section>"""
 
 
-# 招募動作都回傳 (訊息, 種類)，Handler 把訊息放 flash cookie 轉址回首頁
 NEED_LOGIN = ("請先登入或註冊，再發起或加入招募。", "unknown")
 
 
@@ -621,10 +621,12 @@ def create_recruit(form, user=None):
     day = date.fromisoformat(form["date"])
     if day < date.today():
         return "日期不能是過去。", "unknown"
+    if day > date.today() + timedelta(days=90):
+        return "日期最多只能選 90 天內。", "unknown"
     hours, start = max(1, min(12, round(float(form.get("hours", 4))))), form.get("start", "19:00")
     start_dt = datetime.combine(day, datetime.strptime(start, "%H:%M").time())
     item = {
-        "id": secrets.token_hex(4),
+        "id": secrets.token_hex(8),
         "title": form["title"][:40],
         "store": form["store"][:40],
         "date": day.isoformat(),
@@ -641,7 +643,15 @@ def create_recruit(form, user=None):
     }
     with _lock:
         items = load_recruits()
-        for r in items:  # 同一主揪同一團不要重複建立（防重新整理重送）
+        active = [
+            r for r in items
+            if r.get("host_account") == user["account"]
+            and r["date"] >= date.today().isoformat()
+            and len(r["joined"]) < r["need"]
+        ]
+        if len(active) >= 3:
+            return "你同時最多只能發起 3 團未滿團的招募。", "unknown"
+        for r in items:
             if (
                 r.get("host_account") == user["account"]
                 and r["title"] == item["title"]
@@ -663,6 +673,8 @@ def join_recruit(form, user=None):
         for r in items:
             if r["id"] != form.get("id"):
                 continue
+            if r["date"] < date.today().isoformat():
+                return "這一團已經結束了。", "unknown"
             if r.get("host_account") == user["account"]:
                 return "你是這一團的主揪。", "unknown"
             if any(member_account(m) == user["account"] for m in r["joined"]):
@@ -695,6 +707,8 @@ def leave_recruit(form, user=None):
 
 
 def cancel_recruit(form, user=None):
+    if not user:
+        return NEED_LOGIN
     with _lock:
         items = load_recruits()
         kept, removed = [], False
@@ -710,7 +724,6 @@ def cancel_recruit(form, user=None):
 
 
 def fix_start_time(form):
-    # 開始時間是時、分兩個下拉選單，組回 HH:MM 放進 form["start"]
     if form.get("start_hour") is None:
         return
     try:
@@ -722,9 +735,15 @@ def fix_start_time(form):
 
 
 class Handler(BaseHTTPRequestHandler):
+    timeout = 30
+
     def reply(self, code, body, content_type, cookies=None, location=None):
         self.send_response(code)
         self.send_header("Content-Type", content_type)
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.send_header("X-Frame-Options", "DENY")
+        self.send_header("Referrer-Policy", "same-origin")
+        self.send_header("Cache-Control", "no-store")
         self.send_header("Content-Length", str(len(body)))
         if location:
             self.send_header("Location", location)
@@ -736,7 +755,7 @@ class Handler(BaseHTTPRequestHandler):
     def send_html(self, text, cookies=None):
         self.reply(200, text.encode("utf-8"), "text/html; charset=utf-8", cookies)
 
-    def secure_flag(self):  # 部署在 https 後面時 cookie 加 Secure
+    def secure_flag(self):
         return "; Secure" if self.headers.get("X-Forwarded-Proto") == "https" else ""
 
     def session_cookie(self, token):
@@ -744,7 +763,6 @@ class Handler(BaseHTTPRequestHandler):
         return f"session={token or ''}; Path=/; HttpOnly; SameSite=Lax; Max-Age={max_age}{self.secure_flag()}"
 
     def redirect_flash(self, text, kind="ok", location="/#recruit", extra_cookie=None):
-        # POST 後轉址到 GET 頁面，訊息放一次性 cookie，重新整理不會重送表單
         flash = f"flash={kind}|{quote(text)}; Path=/; HttpOnly; SameSite=Lax; Max-Age=60{self.secure_flag()}"
         cookies = [flash] + ([extra_cookie] if extra_cookie else [])
         self.reply(303, b"", "text/html; charset=utf-8", cookies, location)
@@ -769,10 +787,11 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send_html(render())
             return self.reply(200, data, "image/png")
         query = {k: v[0] for k, v in parse_qs(urlparse(self.path).query).items()}
-        user, (message, clear_flash) = (
-            user_from_cookie(self.headers.get("Cookie")),
-            self.read_flash(),
-        )
+        try:
+            user = user_from_cookie(self.headers.get("Cookie"))
+        except RuntimeError as e:
+            return self.reply(503, str(e).encode("utf-8"), "text/plain; charset=utf-8")
+        message, clear_flash = self.read_flash()
         if query.get("location") or (query.get("lat") and query.get("lng")):
             form = dict(query)
             fix_start_time(form)
@@ -782,15 +801,34 @@ class Handler(BaseHTTPRequestHandler):
                 results = f'<div class="card"><p class="unknown">查詢失敗：{html.escape(str(e))}</p></div>'
             return self.send_html(render(results, form, message=message, user=user), clear_flash)
         prefill = {k: query[k] for k in ("store", "date", "start", "hours") if query.get(k)}
-        self.send_html(render(message=message, prefill=prefill or None, user=user), clear_flash)
+        try:
+            page = render(message=message, prefill=prefill or None, user=user)
+        except RuntimeError as e:
+            return self.reply(503, str(e).encode("utf-8"), "text/plain; charset=utf-8")
+        self.send_html(page, clear_flash)
 
     def do_POST(self):
-        length = int(self.headers.get("Content-Length", 0))
-        form = {
-            k: v[0].strip() for k, v in parse_qs(self.rfile.read(length).decode("utf-8")).items()
-        }
+        origin = self.headers.get("Origin", "")
+        if origin and urlparse(origin).netloc != self.headers.get("Host", ""):
+            return self.reply(403, "Forbidden".encode("utf-8"), "text/plain; charset=utf-8")
+        if self.headers.get("Sec-Fetch-Site") == "cross-site":
+            return self.reply(403, "Forbidden".encode("utf-8"), "text/plain; charset=utf-8")
+        try:
+            length = int(self.headers.get("Content-Length", 0))
+        except ValueError:
+            return self.reply(400, "Bad Request".encode("utf-8"), "text/plain; charset=utf-8")
+        if length < 0 or length > 65536:
+            return self.reply(413, "Payload Too Large".encode("utf-8"), "text/plain; charset=utf-8")
+        try:
+            form = {
+                k: v[0].strip()
+                for k, v in parse_qs(self.rfile.read(length).decode("utf-8")).items()
+            }
+            user = user_from_cookie(self.headers.get("Cookie"))
+        except (UnicodeDecodeError, RuntimeError) as e:
+            return self.reply(503, str(e).encode("utf-8"), "text/plain; charset=utf-8")
         fix_start_time(form)
-        path, user = urlparse(self.path).path, user_from_cookie(self.headers.get("Cookie"))
+        path = urlparse(self.path).path
         try:
             if path in ("/register", "/login"):
                 if path == "/register":
@@ -800,7 +838,13 @@ class Handler(BaseHTTPRequestHandler):
                 if err:
                     return self.redirect_flash(err, "unknown", "/?login=1")
                 nxt = form.get("next", "")
-                if nxt.startswith("/") and not nxt.startswith("//"):
+                safe_next = (
+                    nxt.startswith("/")
+                    and not nxt.startswith("//")
+                    and "\\" not in nxt
+                    and all(ord(c) >= 32 for c in nxt)
+                )
+                if safe_next:
                     return self.reply(303, b"", "text/html", [self.session_cookie(token)], nxt)
                 return self.redirect_flash(
                     f"歡迎，{user['nickname']}！已登入，可以發起或加入招募了。",
@@ -820,7 +864,7 @@ class Handler(BaseHTTPRequestHandler):
             if path in actions:
                 text, kind = actions[path](form, user)
                 return self.redirect_flash(text, kind)
-            results = search(form, user)  # 舊的 POST 查詢
+            results = search(form, user)
         except Exception as e:
             if path.startswith("/recruit") or path in ("/register", "/login", "/logout"):
                 return self.redirect_flash(f"操作失敗：{e}", "unknown")
@@ -830,7 +874,7 @@ class Handler(BaseHTTPRequestHandler):
         self.send_html(render(results, form, user=user))
 
     def log_message(self, *args):
-        pass  # 保持主控台乾淨
+        pass
 
 
 if __name__ == "__main__":

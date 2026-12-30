@@ -1,0 +1,1037 @@
+[
+  {
+    "id": "208",
+    "name": "新莊A3店(籌備中)",
+    "address": "新北市新莊區新知三路99號",
+    "lat": 25.0610206,
+    "lng": 121.4552881,
+    "preparing": true,
+    "category": 2
+  },
+  {
+    "id": "207",
+    "name": "泰山店(籌備中)",
+    "address": "泰山明志路三段98號",
+    "lat": 25.0411392,
+    "lng": 121.4249515,
+    "preparing": true,
+    "category": 2
+  },
+  {
+    "id": "206",
+    "name": "興大店(籌備中)",
+    "address": "台中市南區復興路三段363號",
+    "lat": 24.1329054,
+    "lng": 120.6788585,
+    "preparing": true,
+    "category": 2
+  },
+  {
+    "id": "205",
+    "name": "南興店(籌備中)",
+    "address": "臺中市北屯區舊社里南興路215號",
+    "lat": 24.1936977,
+    "lng": 120.7060011,
+    "preparing": true,
+    "category": 2
+  },
+  {
+    "id": "204",
+    "name": "自由店(籌備中)",
+    "address": "台中市自由路二段六號3樓之1",
+    "lat": 24.1408105,
+    "lng": 120.6828963,
+    "preparing": true,
+    "category": 2
+  },
+  {
+    "id": "203",
+    "name": "町台玩-光復店（試營運開始）",
+    "address": "光復南路452號2樓",
+    "lat": 25.035593,
+    "lng": 121.5573631,
+    "preparing": false,
+    "category": 2
+  },
+  {
+    "id": "202",
+    "name": "威勝桌遊店 高雄楠梓店（新開幕優惠多多）",
+    "address": "高雄市楠梓區興楠路380號",
+    "lat": 22.7288398,
+    "lng": 120.3308502,
+    "preparing": false,
+    "category": 2
+  },
+  {
+    "id": "201",
+    "name": "ONE桌遊永和豆漿店",
+    "address": "新北市永和區永和路二段306號",
+    "lat": 25.0159524,
+    "lng": 121.5162892,
+    "preparing": false,
+    "category": 2
+  },
+  {
+    "id": "200",
+    "name": "拾參桌遊館",
+    "address": "高雄市苓雅區中正一路288號",
+    "lat": 22.6298351,
+    "lng": 120.3276523,
+    "preparing": false,
+    "category": 2
+  },
+  {
+    "id": "199",
+    "name": "「逢甲路153號」店（全新開幕喔！）",
+    "address": "西屯區逢甲路153號",
+    "lat": 24.1780447,
+    "lng": 120.6429263,
+    "preparing": false,
+    "category": 2
+  },
+  {
+    "id": "198",
+    "name": "威勝桌遊館 高雄鳳山店",
+    "address": "高雄市鳳山區建國路三段269號",
+    "lat": 22.6371897,
+    "lng": 120.3511587,
+    "preparing": false,
+    "category": 2
+  },
+  {
+    "id": "197",
+    "name": "方城-高雄三民澄清店『來店四倍送』",
+    "address": "高雄市三民區澄清路561號",
+    "lat": 22.6429,
+    "lng": 120.345841,
+    "preparing": false,
+    "category": 2
+  },
+  {
+    "id": "196",
+    "name": "台中復工店(9/2起試營運)",
+    "address": "工學路166號",
+    "lat": 24.1170788,
+    "lng": 120.6597937,
+    "preparing": false,
+    "category": 2
+  },
+  {
+    "id": "195",
+    "name": "方城-高雄鳳山青年店『來店四倍送』",
+    "address": "高雄市鳳山區青年路一段381號2樓",
+    "lat": 22.6273831,
+    "lng": 120.3490242,
+    "preparing": false,
+    "category": 2
+  },
+  {
+    "id": "194",
+    "name": "萊帕白24H自助桌遊高雄站前店(試營運中)",
+    "address": "高雄三民建國二路168號",
+    "lat": 22.6377105,
+    "lng": 120.3082409,
+    "preparing": false,
+    "category": 2
+  },
+  {
+    "id": "193",
+    "name": "ONE桌遊 新莊中正店",
+    "address": "新北市新莊區中正路427號",
+    "lat": 25.0340539,
+    "lng": 121.4438246,
+    "preparing": false,
+    "category": 2
+  },
+  {
+    "id": "192",
+    "name": "手痒痒桌遊店",
+    "address": "臺中市中區綠川里民權路22號2樓之6",
+    "lat": 24.1363381,
+    "lng": 120.6819323,
+    "preparing": false,
+    "category": 2
+  },
+  {
+    "id": "191",
+    "name": "ONE桌遊｜台北公館店",
+    "address": "台北市中正區羅斯福路三段274-1號 2F~3F",
+    "lat": 25.0166334,
+    "lng": 121.531919,
+    "preparing": false,
+    "category": 2
+  },
+  {
+    "id": "190",
+    "name": "咪一下 高雄新崛江·新興店",
+    "address": "高雄市新興區復興一路57號2樓",
+    "lat": 22.6302168,
+    "lng": 120.3079889,
+    "preparing": false,
+    "category": 2
+  },
+  {
+    "id": "189",
+    "name": "星期八 台中進化店",
+    "address": "台中市北區進化路 575 號B1-4（從彩券行旁往內走，左側大樓梯下樓，左手邊藍色椅子就是入口）",
+    "lat": 24.1597067,
+    "lng": 120.6942092,
+    "preparing": false,
+    "category": 2
+  },
+  {
+    "id": "188",
+    "name": "逢甲黎明店",
+    "address": "台中市西屯區黎明路三段348號6樓",
+    "lat": 24.1821394,
+    "lng": 120.6390626,
+    "preparing": false,
+    "category": 2
+  },
+  {
+    "id": "187",
+    "name": "One桌遊台北信義松德店",
+    "address": "台北市信義區松德路12號5樓大門進來左邊電梯（世貿經國大樓）",
+    "lat": 25.0395758,
+    "lng": 121.5774898,
+    "preparing": false,
+    "category": 2
+  },
+  {
+    "id": "186",
+    "name": "中清文心",
+    "address": "台中市中清路二段29號",
+    "lat": 24.1746474,
+    "lng": 120.6710075,
+    "preparing": false,
+    "category": 2
+  },
+  {
+    "id": "185",
+    "name": "麻上發中和店",
+    "address": "中和中山路二段662號",
+    "lat": 25.0059765,
+    "lng": 121.4805246,
+    "preparing": false,
+    "category": 2
+  },
+  {
+    "id": "184",
+    "name": "ONE桌遊台北萬華店",
+    "address": "萬華區長泰街12號1樓",
+    "lat": 25.0232506,
+    "lng": 121.5011005,
+    "preparing": false,
+    "category": 2
+  },
+  {
+    "id": "183",
+    "name": "ONE桌遊 台北林森北店",
+    "address": "中山區林森北路346號2樓",
+    "lat": 25.0569452,
+    "lng": 121.5253644,
+    "preparing": false,
+    "category": 1
+  },
+  {
+    "id": "181",
+    "name": "IN FUN板橋民族店",
+    "address": "板橋區民族路178號",
+    "lat": 25.007622,
+    "lng": 121.467763,
+    "preparing": false,
+    "category": 2
+  },
+  {
+    "id": "180",
+    "name": "台北文山 樂敘桌遊",
+    "address": "台北市文山區興隆路三段55號2樓",
+    "lat": 25.0003676,
+    "lng": 121.5560327,
+    "preparing": false,
+    "category": 2
+  },
+  {
+    "id": "178",
+    "name": "「民權路153號」店",
+    "address": "民權路153號",
+    "lat": 24.1422149,
+    "lng": 120.674596,
+    "preparing": false,
+    "category": 2
+  },
+  {
+    "id": "176",
+    "name": "ONE桌遊士林劍潭店",
+    "address": "士林區通河街163號",
+    "lat": 25.0812668,
+    "lng": 121.5200702,
+    "preparing": false,
+    "category": 2
+  },
+  {
+    "id": "175",
+    "name": "ONE桌遊台北復興北路店",
+    "address": "台北市中山區復興北路488巷2弄3號",
+    "lat": 25.065018,
+    "lng": 121.543891,
+    "preparing": false,
+    "category": 2
+  },
+  {
+    "id": "174",
+    "name": "揪咖桌遊 永和店",
+    "address": "新北市永和區中山路一段162號",
+    "lat": 25.0094408,
+    "lng": 121.5094884,
+    "preparing": false,
+    "category": 2
+  },
+  {
+    "id": "173",
+    "name": "方城-台南永康中正店",
+    "address": "台南市永康區中正路151–1號",
+    "lat": 23.0305071,
+    "lng": 120.2515856,
+    "preparing": false,
+    "category": 2
+  },
+  {
+    "id": "172",
+    "name": "桃園平鎮店",
+    "address": "平鎮區振平街20號",
+    "lat": 24.944727,
+    "lng": 121.2195104,
+    "preparing": false,
+    "category": 2
+  },
+  {
+    "id": "171",
+    "name": "威勝桌遊館 高雄左營店",
+    "address": "左營區至真路230號2F",
+    "lat": 22.6720431,
+    "lng": 120.3025447,
+    "preparing": false,
+    "category": 2
+  },
+  {
+    "id": "170",
+    "name": "ONE桌遊中和景安店（試營運優惠中）",
+    "address": "中和區景平路456號1樓",
+    "lat": 24.9894913,
+    "lng": 121.4933713,
+    "preparing": false,
+    "category": 2
+  },
+  {
+    "id": "169",
+    "name": "ONE板橋忠孝店",
+    "address": "板橋區忠孝路8號",
+    "lat": 25.0016938,
+    "lng": 121.4596389,
+    "preparing": false,
+    "category": 2
+  },
+  {
+    "id": "168",
+    "name": "ONE桌遊 桃園夜市店",
+    "address": "中正路576號2樓",
+    "lat": 25.0038997,
+    "lng": 121.3053528,
+    "preparing": false,
+    "category": 2
+  },
+  {
+    "id": "167",
+    "name": "57益智生活館東海店",
+    "address": "台中市龍井區新興路20巷6號",
+    "lat": 24.1811905,
+    "lng": 120.5897238,
+    "preparing": false,
+    "category": 2
+  },
+  {
+    "id": "166",
+    "name": "ONE桌遊 台北汀州店",
+    "address": "汀州路一段250號",
+    "lat": 25.0271917,
+    "lng": 121.5104585,
+    "preparing": false,
+    "category": 2
+  },
+  {
+    "id": "163",
+    "name": "57益智生活館彰化店",
+    "address": "彰化市仁愛東街11號",
+    "lat": 24.0677094,
+    "lng": 120.5420945,
+    "preparing": false,
+    "category": 2
+  },
+  {
+    "id": "162",
+    "name": "咪幾斗六店",
+    "address": "斗六市內環路506號",
+    "lat": 23.705935,
+    "lng": 120.5486199,
+    "preparing": false,
+    "category": 2
+  },
+  {
+    "id": "160",
+    "name": "高雄前鎮店",
+    "address": "高雄市前鎮區民權二路428號",
+    "lat": 22.6118444,
+    "lng": 120.3142774,
+    "preparing": false,
+    "category": 2
+  },
+  {
+    "id": "159",
+    "name": "麻上玩 竹中店",
+    "address": "竹東鎮中興路四段1036號",
+    "lat": 24.7806551,
+    "lng": 121.0271795,
+    "preparing": false,
+    "category": 2
+  },
+  {
+    "id": "158",
+    "name": "羅東夜市店",
+    "address": "宜蘭縣羅東鎮公園路100號5樓",
+    "lat": 24.6755373,
+    "lng": 121.7690316,
+    "preparing": false,
+    "category": 2
+  },
+  {
+    "id": "157",
+    "name": "腦立方 樹林大安店",
+    "address": "新北市樹林區大安路225號",
+    "lat": 24.9947001,
+    "lng": 121.4198988,
+    "preparing": false,
+    "category": 2
+  },
+  {
+    "id": "156",
+    "name": "嘉義林森店",
+    "address": "嘉義市西區林森西路193號",
+    "lat": 23.4831757,
+    "lng": 120.4465214,
+    "preparing": false,
+    "category": 2
+  },
+  {
+    "id": "155",
+    "name": "ONE桌遊 楊梅店",
+    "address": "楊梅區新農街371號",
+    "lat": 24.91193,
+    "lng": 121.1567153,
+    "preparing": false,
+    "category": 2
+  },
+  {
+    "id": "154",
+    "name": "方城-台南永康中華店",
+    "address": "台南市永康區中華路339號",
+    "lat": 23.0080211,
+    "lng": 120.2339228,
+    "preparing": false,
+    "category": 2
+  },
+  {
+    "id": "153",
+    "name": "麻利好室自助桌遊-樹林保安店",
+    "address": "樹林區保安街一段18號之3二樓",
+    "lat": 24.9933962,
+    "lng": 121.4277378,
+    "preparing": false,
+    "category": 2
+  },
+  {
+    "id": "152",
+    "name": "雲林虎尾店",
+    "address": "雲林縣虎尾鎮工專路39號",
+    "lat": 23.699416,
+    "lng": 120.426119,
+    "preparing": false,
+    "category": 2
+  },
+  {
+    "id": "151",
+    "name": "咖麻起 師大店",
+    "address": "台北市泰順街60巷29號B1",
+    "lat": 25.022573,
+    "lng": 121.52934,
+    "preparing": false,
+    "category": 2
+  },
+  {
+    "id": "150",
+    "name": "One桌遊 湖口中山店",
+    "address": "湖口鄉中山路三段277-2號",
+    "lat": 24.9144445,
+    "lng": 121.0513889,
+    "preparing": false,
+    "category": 2
+  },
+  {
+    "id": "149",
+    "name": "腦立方 蘆洲中興店",
+    "address": "新北市蘆洲區中興街115號",
+    "lat": 25.0889365,
+    "lng": 121.4822222,
+    "preparing": false,
+    "category": 2
+  },
+  {
+    "id": "147",
+    "name": "星期八 北大店（移址籌備中）",
+    "address": "新竹市東區北大路5號2樓",
+    "lat": 24.8078748,
+    "lng": 120.967443,
+    "preparing": true,
+    "category": 2
+  },
+  {
+    "id": "146",
+    "name": "鬥陣ONE桌遊（湖口店）",
+    "address": "新竹縣湖口鄉成功路201號",
+    "lat": 24.9031249,
+    "lng": 121.0423712,
+    "preparing": false,
+    "category": 2
+  },
+  {
+    "id": "145",
+    "name": "土城亞東店(營業至1/10歇業)",
+    "address": "新北市土城區四川路16號",
+    "lat": 24.9962009,
+    "lng": 121.4554299,
+    "preparing": false,
+    "category": 2
+  },
+  {
+    "id": "144",
+    "name": "方城-台南東區長榮店",
+    "address": "台南市東區長榮路1段161號3樓",
+    "lat": 22.98384129999999,
+    "lng": 120.2176117,
+    "preparing": false,
+    "category": 2
+  },
+  {
+    "id": "142",
+    "name": "嘉義公園店",
+    "address": "嘉義市東區新生路325號2樓",
+    "lat": 23.4835386,
+    "lng": 120.4608114,
+    "preparing": false,
+    "category": 2
+  },
+  {
+    "id": "141",
+    "name": "ONE桌遊 新莊丹鳳店",
+    "address": "新北市新莊區中正路867號",
+    "lat": 25.028865,
+    "lng": 121.423114,
+    "preparing": false,
+    "category": 2
+  },
+  {
+    "id": "140",
+    "name": "One桌遊 新豐站前店",
+    "address": "新竹縣新豐鄉建興路1段93巷3號",
+    "lat": 24.8723543,
+    "lng": 120.9949136,
+    "preparing": false,
+    "category": 2
+  },
+  {
+    "id": "139",
+    "name": "高雄仁武店",
+    "address": "高雄市仁武區京吉六路67號2樓",
+    "lat": 22.683192,
+    "lng": 120.3432941,
+    "preparing": false,
+    "category": 2
+  },
+  {
+    "id": "138",
+    "name": "IN FUN中和店",
+    "address": "中和區中山路2段498號",
+    "lat": 25.0050077,
+    "lng": 121.4869518,
+    "preparing": false,
+    "category": 2
+  },
+  {
+    "id": "136",
+    "name": "ONE桌遊 大園店",
+    "address": "桃園市大園區中山北路73巷4號",
+    "lat": 25.0657791,
+    "lng": 121.1968323,
+    "preparing": false,
+    "category": 2
+  },
+  {
+    "id": "134",
+    "name": "One新竹心園店",
+    "address": "新竹市民權路223號",
+    "lat": 24.8117012,
+    "lng": 120.9720144,
+    "preparing": false,
+    "category": 2
+  },
+  {
+    "id": "132",
+    "name": "麻利好室自助桌遊-樹林店",
+    "address": "樹林區樹德街26號",
+    "lat": 24.9917482,
+    "lng": 121.4226158,
+    "preparing": false,
+    "category": 2
+  },
+  {
+    "id": "131",
+    "name": "ONE桌遊 埔里店",
+    "address": "埔里鎮八德路2-6號",
+    "lat": 23.9715971,
+    "lng": 120.9715033,
+    "preparing": false,
+    "category": 2
+  },
+  {
+    "id": "129",
+    "name": "高雄大昌店",
+    "address": "高雄市三民區春陽街116號",
+    "lat": 22.6475612,
+    "lng": 120.3335352,
+    "preparing": false,
+    "category": 2
+  },
+  {
+    "id": "128",
+    "name": "ONE桌遊-桃園武陵店",
+    "address": "桃園區中山路990號2樓",
+    "lat": 24.988809,
+    "lng": 121.2857508,
+    "preparing": false,
+    "category": 2
+  },
+  {
+    "id": "127",
+    "name": "雀特GPT桌遊館A7",
+    "address": "桃園市龜山區樂善ㄧ路7號",
+    "lat": 25.0407474,
+    "lng": 121.3868107,
+    "preparing": false,
+    "category": 2
+  },
+  {
+    "id": "126",
+    "name": "彰化中山店",
+    "address": "彰化縣彰化市中山路二段907號",
+    "lat": 24.0836082,
+    "lng": 120.5504622,
+    "preparing": false,
+    "category": 2
+  },
+  {
+    "id": "125",
+    "name": "汪桌遊蘆洲和平概念店",
+    "address": "新北市蘆洲區和平路132號",
+    "lat": 25.0805758,
+    "lng": 121.4671999,
+    "preparing": false,
+    "category": 2
+  },
+  {
+    "id": "124",
+    "name": "汪桌遊蘆洲長安店",
+    "address": "新北市蘆洲區長安街22巷41號-3",
+    "lat": 25.080469,
+    "lng": 121.4650115,
+    "preparing": false,
+    "category": 2
+  },
+  {
+    "id": "123",
+    "name": "麻賽客-館前店",
+    "address": "新北市板橋區館前東路8號",
+    "lat": 25.0070279,
+    "lng": 121.4597821,
+    "preparing": false,
+    "category": 2
+  },
+  {
+    "id": "122",
+    "name": "超越羽球館",
+    "address": "雲林縣斗南鎮大同路519號",
+    "lat": 23.6876716,
+    "lng": 120.4699883,
+    "preparing": false,
+    "category": 3
+  },
+  {
+    "id": "121",
+    "name": "麻利好室自助桌遊-淡大店",
+    "address": "淡水區水源街二段24號",
+    "lat": 25.1735785,
+    "lng": 121.4499457,
+    "preparing": false,
+    "category": 2
+  },
+  {
+    "id": "120",
+    "name": "南崁光明店",
+    "address": "桃園市蘆竹區光明路二段221號2樓",
+    "lat": 25.0489295,
+    "lng": 121.2889556,
+    "preparing": false,
+    "category": 2
+  },
+  {
+    "id": "119",
+    "name": "御宮複合式桌遊館 羅東店",
+    "address": "羅東鎮民族路87號",
+    "lat": 24.6741644,
+    "lng": 121.7680058,
+    "preparing": false,
+    "category": 2
+  },
+  {
+    "id": "118",
+    "name": "IN FUN板橋站前店",
+    "address": "板橋區民族路63號",
+    "lat": 25.0088387,
+    "lng": 121.4651852,
+    "preparing": false,
+    "category": 2
+  },
+  {
+    "id": "115",
+    "name": "彰化府前店",
+    "address": "彰化市中山路二段407號",
+    "lat": 24.0758399,
+    "lng": 120.5439916,
+    "preparing": false,
+    "category": 2
+  },
+  {
+    "id": "114",
+    "name": "三元四喜-三重店",
+    "address": "三重區重新路二段48號2樓",
+    "lat": 25.0622837,
+    "lng": 121.4982943,
+    "preparing": false,
+    "category": 2
+  },
+  {
+    "id": "113",
+    "name": "觀音草漯店",
+    "address": "桃園市觀音區六合街157號",
+    "lat": 25.0398151,
+    "lng": 121.1381457,
+    "preparing": false,
+    "category": 2
+  },
+  {
+    "id": "112",
+    "name": "東瀛龜山店",
+    "address": "桃園市龜山區自強南路281號",
+    "lat": 24.9902107,
+    "lng": 121.3353794,
+    "preparing": false,
+    "category": 2
+  },
+  {
+    "id": "111",
+    "name": "IN FUN新竹店",
+    "address": "新竹市西大路555號",
+    "lat": 24.8071502,
+    "lng": 120.961418,
+    "preparing": false,
+    "category": 2
+  },
+  {
+    "id": "109",
+    "name": "屏東中正店",
+    "address": "屏東縣屏東市中正路34號",
+    "lat": 22.6725058,
+    "lng": 120.4894172,
+    "preparing": false,
+    "category": 2
+  },
+  {
+    "id": "108",
+    "name": "IN FUN桃園店",
+    "address": "新生路173號",
+    "lat": 24.995929,
+    "lng": 121.307469,
+    "preparing": false,
+    "category": 2
+  },
+  {
+    "id": "107",
+    "name": "小雀幸竹北桌遊店",
+    "address": "新竹縣竹北市四維街158號",
+    "lat": 24.8344568,
+    "lng": 121.0139817,
+    "preparing": false,
+    "category": 2
+  },
+  {
+    "id": "106",
+    "name": "One聚竹北台元店",
+    "address": "新竹縣竹北市中山路388號",
+    "lat": 24.8385608,
+    "lng": 121.0140597,
+    "preparing": false,
+    "category": 2
+  },
+  {
+    "id": "103",
+    "name": "One桌遊 新竹清大店",
+    "address": "光復路二段163號2 樓",
+    "lat": 24.7991245,
+    "lng": 120.9923835,
+    "preparing": false,
+    "category": 2
+  },
+  {
+    "id": "102",
+    "name": "高雄苓雅店",
+    "address": "苓雅區三多四路63號10樓-1",
+    "lat": 22.6127737,
+    "lng": 120.3017155,
+    "preparing": false,
+    "category": 2
+  },
+  {
+    "id": "101",
+    "name": "ONE桌遊-中原店",
+    "address": "桃園市中壢區弘揚路96號",
+    "lat": 24.953769,
+    "lng": 121.241758,
+    "preparing": false,
+    "category": 2
+  },
+  {
+    "id": "99",
+    "name": "One桌遊 內壢文化店",
+    "address": "桃園市中壢區文化路32號",
+    "lat": 24.972547,
+    "lng": 121.2548722,
+    "preparing": false,
+    "category": 2
+  },
+  {
+    "id": "97",
+    "name": "弈綺玩桌遊基隆店",
+    "address": "基隆市中正區北寧路366-2號1樓",
+    "lat": 25.1395536,
+    "lng": 121.7930267,
+    "preparing": false,
+    "category": 2
+  },
+  {
+    "id": "95",
+    "name": "聚樂中壢龍岡店",
+    "address": "龍東路508號2 樓",
+    "lat": 24.9349699,
+    "lng": 121.2569544,
+    "preparing": false,
+    "category": 2
+  },
+  {
+    "id": "94",
+    "name": "AX桌遊 台南東區店",
+    "address": "慶東街112號之 1",
+    "lat": 22.9885466,
+    "lng": 120.2163364,
+    "preparing": false,
+    "category": 2
+  },
+  {
+    "id": "93",
+    "name": "ONE桌遊 南投店",
+    "address": "南投市大同街72號",
+    "lat": 23.9076092,
+    "lng": 120.6884032,
+    "preparing": false,
+    "category": 2
+  },
+  {
+    "id": "92",
+    "name": "嘉義新生店",
+    "address": "東區新生路806號",
+    "lat": 23.4958739,
+    "lng": 120.4547847,
+    "preparing": false,
+    "category": 2
+  },
+  {
+    "id": "91",
+    "name": "嘉義民雄店",
+    "address": "7-ELEVEN 錚多門市",
+    "lat": 23.5778794,
+    "lng": 120.4394279,
+    "preparing": false,
+    "category": 2
+  },
+  {
+    "id": "89",
+    "name": "台中·玩Bar店 (原 站前店）",
+    "address": "臺灣大道一段726號",
+    "lat": 24.1475526,
+    "lng": 120.6740037,
+    "preparing": false,
+    "category": 2
+  },
+  {
+    "id": "87",
+    "name": "永康崑大店",
+    "address": "台南市永康區崑大路81號2樓",
+    "lat": 22.9979171,
+    "lng": 120.2563607,
+    "preparing": false,
+    "category": 2
+  },
+  {
+    "id": "86",
+    "name": "台南站前中山店",
+    "address": "台南市中西區中山路88號八樓A室",
+    "lat": 22.9941856,
+    "lng": 120.2079497,
+    "preparing": false,
+    "category": 2
+  },
+  {
+    "id": "85",
+    "name": "雀拾麻將桌遊草屯店",
+    "address": "南投縣草屯鎮忠孝街266號",
+    "lat": 23.9822249,
+    "lng": 120.6800841,
+    "preparing": false,
+    "category": 2
+  },
+  {
+    "id": "84",
+    "name": "御宮複合式桌遊館 宜蘭店",
+    "address": "女中路三段62號8 樓",
+    "lat": 24.7462205,
+    "lng": 121.7402379,
+    "preparing": false,
+    "category": 2
+  },
+  {
+    "id": "83",
+    "name": "高雄三民店",
+    "address": "三民區鼎山街566-3號2樓",
+    "lat": 22.651918,
+    "lng": 120.317671,
+    "preparing": false,
+    "category": 2
+  },
+  {
+    "id": "81",
+    "name": "頭份尚順店",
+    "address": "苗栗縣頭份市民族路350號",
+    "lat": 24.685555,
+    "lng": 120.8981832,
+    "preparing": false,
+    "category": 2
+  },
+  {
+    "id": "80",
+    "name": "IN FUN中原店",
+    "address": "中壢區實踐路95號2樓",
+    "lat": 24.9549159,
+    "lng": 121.2411597,
+    "preparing": false,
+    "category": 2
+  },
+  {
+    "id": "79",
+    "name": "ONE桌遊竹北店",
+    "address": "竹北市中山路10巷36-1號",
+    "lat": 24.835403,
+    "lng": 121.0256167,
+    "preparing": false,
+    "category": 2
+  },
+  {
+    "id": "78",
+    "name": "麻友雞斗六店",
+    "address": "斗六市南揚街66號",
+    "lat": 23.6984483,
+    "lng": 120.5384344,
+    "preparing": false,
+    "category": 2
+  },
+  {
+    "id": "77",
+    "name": "台中一中店",
+    "address": "三民路三段210之3號",
+    "lat": 24.153627,
+    "lng": 120.685911,
+    "preparing": false,
+    "category": 2
+  },
+  {
+    "id": "76",
+    "name": "測試用桌遊",
+    "address": "ONE桌遊",
+    "lat": null,
+    "lng": null,
+    "preparing": false,
+    "category": 1
+  },
+  {
+    "id": "74",
+    "name": "台中漢口店(內部整修暫停營業）",
+    "address": "甘肅路一段2號2 樓",
+    "lat": 24.1649546,
+    "lng": 120.6603369,
+    "preparing": false,
+    "category": 2
+  },
+  {
+    "id": "73",
+    "name": "ONE桌遊 桃園闆娘店",
+    "address": "桃園市桃園區大林路11號2樓",
+    "lat": 24.9882918,
+    "lng": 121.3170452,
+    "preparing": false,
+    "category": 2
+  },
+  {
+    "id": "72",
+    "name": "麻上玩頭份店",
+    "address": "苗栗縣頭份市八德二路338號",
+    "lat": 24.700087,
+    "lng": 120.9014595,
+    "preparing": false,
+    "category": 2
+  },
+  {
+    "id": "70",
+    "name": "嘉義光彩店",
+    "address": "嘉義市西區光彩街568號",
+    "lat": 23.47793369999999,
+    "lng": 120.4459156,
+    "preparing": false,
+    "category": 2
+  },
+  {
+    "id": "1",
+    "name": "摸摸自助桌遊",
+    "address": "彰化縣員林市南昌路81號",
+    "lat": 23.9543214,
+    "lng": 120.5713093,
+    "preparing": false,
+    "category": 2
+  }
+]
